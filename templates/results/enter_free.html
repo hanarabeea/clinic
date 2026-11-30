@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "تسجيل نتيجة" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "نتيجة جاية معاها" %}</h1>
+  <p class="page-sub">{{ patient.full_name }} <span class="num" dir="ltr">#{{ patient.file_number }}</span> · {% translate "نتيجة محدش طلبها هنا (عملتها برة)." %}</p>
+</div>
+{% if error %}<div class="notice notice-danger mb-4" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}<span>{{ error }}</span></div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card max-w-2xl space-y-4 p-4 sm:p-6">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  <div class="grid gap-3 sm:grid-cols-2">
+    <div class="form-field">
+      <label for="f-test">{% translate "التحليل" %}</label>
+      <select id="f-test" name="test">
+        <option value="">{% translate "تاني (اكتبي اسمه)" %}</option>
+        {% for t in catalog %}<option value="{{ t.key }}" {% if posted.test == t.key %}selected{% endif %}>{{ t.name }}{% if t.unit %} ({{ t.unit }}){% endif %}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field"><label for="f-name">{% translate "اسمه لو مش في القايمة" %}</label><input id="f-name" type="text" name="name" dir="auto" maxlength="150" value="{{ posted.name|default:'' }}"></div>
+  </div>
+  <div class="form-field"><label for="f-value">{% translate "النتيجة" %}</label><input id="f-value" type="text" name="value" dir="auto" value="{{ posted.value|default:'' }}" placeholder="{% translate 'رقم، أو Positive / Negative، أو كلام' %}"></div>
+  <div class="grid gap-3 sm:grid-cols-2">
+    <div class="form-field"><label for="f-date">{% translate "تاريخ التحليل" %}</label><input id="f-date" type="date" name="taken_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <div class="form-field"><label for="f-file">{% translate "صورة الورقة (اختياري)" %}</label><input id="f-file" type="file" name="file" accept="application/pdf,image/jpeg,image/png" capture="environment"></div>
+  </div>
+  <div class="form-field"><label for="f-notes">{% translate "ملاحظات" %}</label><input id="f-notes" type="text" name="notes" maxlength="300"></div>
+  <div class="flex items-center gap-2"><button class="btn-primary">{% translate "حفظ النتيجة" %}</button><a class="btn-ghost" href="{{ next }}">{% translate "رجوع" %}</a></div>
+</form>
+{% endblock %}

@@ -1151,3 +1151,35 @@ gotchas and conventions introduced in that phase.
   flashes. Opened from the board ("شاشة الانتظار", new tab) and Settings → الخدمات والطوارئ. Sign the TV in with a
   role that can only view.
 - Tests: `tests/test_phase23.py`.
+
+## Results notes (Phase 24, 2026-11-29)
+- Plan 15 §2.2 and §3.3. New app `apps/results` (`LabResult`, history, never deleted: `is_removed`; in `MERGE_MOVES`).
+  **One row per value**, linked to the `PrescriptionRequest` it answers ("CBC" → Hb, WBC, platelets). A request on a
+  final prescription of the last `PENDING_DAYS` (120) with no row is **waiting** (`services.pending`); "not done" is
+  one row with `not_done` (counted as answered and reviewed).
+- `results/catalog.py`: the tests the program understands (name, unit, range, a pregnancy range for Hb / TSH / fasting
+  sugar / OGTT, qualitative answers and which are abnormal) and `PANELS` (request name start → tests). The flag
+  (low / high / abnormal) and the range are written on the row when it is entered (`services.record`, pregnancy
+  range when she had a pregnancy on that day), so a later change of range never rewrites an old result. A request the
+  catalog does not know gets one free result (number or text), never a flag. **A doctor should review the ranges
+  before go-live; extend the catalog rather than hard-coding a range elsewhere.**
+- `record()` takes Arabic digits and "٫", refuses a non-number for a numeric test, a choice not offered, a future date,
+  a request already answered, an empty paper without a scan; a blood group result fills the obstetric profile when
+  empty. `remove()` only before the doctor saw it (then the request waits again); after, a correction is a new result.
+  `to_review()` = entered and not reviewed, abnormal first; `review()`; `trends(patient)` newest first.
+- New permission **`result.enter`** (reception / doctor / owner; implies patient.view_basic; migration
+  `results/0002` adds it to existing reception / doctor roles): enter results without the medical file.
+  Screens: `results:waiting` (reception's list), `results:enter` (one request: a field per catalog test, the scan
+  optional), `results:enter_free` (a result she came with), `results:not_done`, `results:remove`; the patient page
+  shows her waiting requests. The doctor (clinical.view / clinical.edit): `results:board` (محتاجة تتشاف / لسه مستنية,
+  per doctor), `results:review`, `results:review_patient`, `results:patient` (drawer tab "النتايج" on the visit page:
+  new, waiting, every test's values over time). The visit page shows "N نتايج جديدة" under the snapshot. Side menu
+  "النتايج" with a count (to review for doctors, to enter for reception).
+- Pregnancy schedule: `Milestone.tests` (catalog keys; defaults set by `obstetrics/0004` on the unchanged default
+  rows). `milestones_for` lays each test's latest result taken from two weeks before the milestone's window over the
+  row (`MilestoneRow.results`, `.abnormal`), and a milestone made of tests is **done once all of them have a result**
+  (no tick needed). The Anti-D milestone for Rh-negative mothers was already there (phase 12).
+- Tests: `tests/test_results.py`.
+- Fixed while closing this phase: `seed_center` now counts its weekly steps (buy / pay suppliers / operation) in
+  working days. Counted on the calendar, a 12-day run that started on a Tuesday put both supplier-payment days on the
+  skipped Friday, so `test_seed_center` failed on some days of the week only.

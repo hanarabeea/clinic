@@ -78,9 +78,13 @@ class Command(BaseCommand):
         days = [today - timedelta(days=n) for n in range(o["days"], 0, -1)]
         with self.freeze(self._at(days[0], 8), tick=True):
             self._setup()
-        for n, day in enumerate(days):
+        # the weekly steps count working days, not calendar days: counted on the calendar, a step could fall on the
+        # skipped Friday every time (a 12-day run started on a Tuesday never paid a supplier)
+        n = -1
+        for day in days:
             if day.weekday() == 4:  # Friday
                 continue
+            n += 1
             with self.freeze(self._at(day, 10), tick=True):
                 self._visits(day)
                 if n % 7 == 1:

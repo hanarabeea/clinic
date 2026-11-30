@@ -73,6 +73,21 @@
     {% endif %}
   </section>
 </div>
+{% if can.result_enter %}
+<section class="card mt-6 p-4 sm:p-6">
+  <div class="mb-3 flex items-center gap-2">
+    <h2 class="text-[15px] font-bold">{% translate "تحاليل وأشعة مستنية نتيجة" %}</h2>
+    <a class="link ms-auto text-sm" href="{% url 'results:enter_free' patient.pk %}?next={{ request.get_full_path|urlencode }}">{% icon "plus" "size-4" %} {% translate "نتيجة جاية معاها" %}</a>
+  </div>
+  <ul class="divide-y divide-stone-100 text-sm">
+    {% for q in waiting_results %}
+    <li class="flex items-center gap-2 py-1.5"><span class="flex-1" dir="ltr">{{ q.name }}</span>
+      <span class="text-xs text-stone-500">{{ q.prescription.issued_at|day:"short" }}</span>
+      <a class="btn-secondary min-h-8 px-3 py-1 text-xs" href="{% url 'results:enter' q.pk %}?next={{ request.get_full_path|urlencode }}">{% translate "سجّل النتيجة" %}</a></li>
+    {% empty %}<li class="py-2 text-stone-500">{% translate "مفيش طلبات مستنية." %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if can.attachment_upload and not can.clinical_view %}
 <section class="card mt-6 p-4 sm:p-6">
   <h2 class="mb-3 text-[15px] font-bold">{% translate "رفع تحليل/أشعة" %}</h2>

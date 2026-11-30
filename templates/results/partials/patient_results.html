@@ -1,0 +1,62 @@
+{% load i18n %}
+{% comment %}A patient's results (visit drawer / medical file): new ones to look at, what is still waiting, and each
+test's values over time, newest first. Abnormal values are red.{% endcomment %}
+<div id="patient-results" class="space-y-5">
+  {% if new %}
+  <section class="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+    <div class="mb-2 flex items-center gap-2">
+      <h3 class="text-sm font-bold text-amber-900">{% translate "نتايج جديدة" %}</h3>
+      {% if can.clinical_edit %}
+      <button type="button" class="btn-ghost ms-auto min-h-7 px-2 py-0.5 text-xs" hx-post="{% url 'results:review_patient' patient.pk %}" hx-target="#patient-results" hx-swap="outerHTML">{% icon "check" "size-3.5" %}{% translate "شفتهم كلهم" %}</button>
+      {% endif %}
+    </div>
+    <ul class="space-y-1 text-sm">
+      {% for r in new %}
+      <li class="flex flex-wrap items-baseline gap-2">
+        <span dir="ltr">{{ r.name }}</span>
+        <span class="num font-semibold {% if r.flag %}text-red-700{% endif %}" dir="ltr">{{ r.display_value }}</span>
+        {% if r.flag %}<span class="badge bg-red-50 text-red-800">{{ r.get_flag_display }}</span>{% endif %}
+        {% if r.range_label %}<span class="num text-xs text-stone-500" dir="ltr">({{ r.range_label }})</span>{% endif %}
+        <span class="text-xs text-stone-500">{{ r.taken_on|day:"short" }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if waiting %}
+  <section>
+    <h3 class="mb-1 text-sm font-bold text-stone-600">{% translate "لسه مستنية نتيجة" %}</h3>
+    <ul class="flex flex-wrap gap-1.5 text-xs">
+      {% for q in waiting %}<li class="badge bg-stone-100 text-stone-700"><span dir="ltr">{{ q.name }}</span> · {{ q.prescription.issued_at|day:"short" }}{% if can.result_enter %} <a class="link" href="{% url 'results:enter' q.pk %}">{% translate "سجّل" %}</a>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  <section>
+    <div class="mb-1 flex items-center gap-2">
+      <h3 class="text-sm font-bold text-stone-600">{% translate "كل النتايج" %}</h3>
+      {% if can.result_enter %}<a class="link ms-auto text-xs" href="{% url 'results:enter_free' patient.pk %}">{% icon "plus" "size-3.5" %} {% translate "نتيجة جاية معاها" %}</a>{% endif %}
+    </div>
+    {% for t in trends %}
+    <div class="border-b border-stone-100 py-2 text-sm">
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="font-semibold" dir="ltr">{{ t.name }}</span>
+        {% if t.unit %}<span class="text-xs text-stone-500" dir="ltr">{{ t.unit }}</span>{% endif %}
+        {% if t.latest.range_label %}<span class="num text-xs text-stone-500" dir="ltr">({{ t.latest.range_label }})</span>{% endif %}
+      </div>
+      <ol class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        {% for p in t.points %}
+        <li class="flex items-baseline gap-1 {% if not forloop.first %}text-stone-500{% endif %}">
+          <span class="num {% if p.flag %}font-semibold text-red-700{% endif %}" dir="ltr">{% if p.value_num is not None %}{{ p.value_num.normalize }}{% else %}{{ p.value_text }}{% endif %}</span>
+          <span class="text-[11px]">{{ p.taken_on|day:"short" }}</span>
+          {% if p.attachment_id %}<a class="link" href="{% url 'clinical:attachment_file' p.attachment_id %}" target="_blank" aria-label="{% translate 'الورقة' %}">{% icon "paperclip" "size-3" %}</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% empty %}
+    <p class="py-4 text-center text-sm text-stone-500">{% translate "لسه مفيش نتايج متسجلة." %}</p>
+    {% endfor %}
+  </section>
+</div>

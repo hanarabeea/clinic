@@ -298,6 +298,8 @@ class Milestone(TenantScopedModel):
     from_week = models.PositiveSmallIntegerField(_("من الأسبوع"), validators=[MaxValueValidator(42)])
     to_week = models.PositiveSmallIntegerField(_("لحد الأسبوع"), validators=[MaxValueValidator(42)])
     rh_negative_only = models.BooleanField(_("للـRh السالب بس"), default=False)
+    # catalog test keys (apps/results/catalog.py) whose results complete this milestone (plan 15 §3.3)
+    tests = models.JSONField(_("التحاليل"), default=list, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 

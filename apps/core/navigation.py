@@ -46,6 +46,9 @@ ITEMS = (
     Item("desk", _("شاشة الدكتور"), "stethoscope", "clinical:desk", ("clinical.view",), CLINIC,
          prefixes=("clinical:", "prescriptions:"), work_screen=True),
     Item("patients", _("المرضى"), "users", "patients:list", ("patient.view_basic",), CLINIC, prefixes=("patients:",)),
+    Item("results", _("النتايج"), "flask", "results:board", ("clinical.view", "result.enter"), CLINIC,
+         prefixes=("results:",),
+         by_perm=(("clinical.view", "results:board"), ("result.enter", "results:waiting"))),
     Item("theatre", _("العمليات والإقامة"), "first-aid-kit", "theatre:board", ("theatre.view",), CLINIC,
          prefixes=("theatre:",), work_screen=True),
     Item("emergencies", _("الطوارئ"), "siren", "center:emergencies", ("emergency.register",), CLINIC,
@@ -137,6 +140,11 @@ def for_request(request) -> dict:
             from apps.notifications.replies import unhandled
 
             link["badge"] = unhandled(membership.organization).count()
+        elif link["key"] == "results":  # the doctor: new results to look at; reception: results still to enter
+            from apps.results import services as results
+
+            org = membership.organization
+            link["badge"] = (results.to_review(org) if "clinical.view" in perms else results.pending(org)).count()
     screen = work_screen(membership)
     if screen is not None:
         home = next(link for link in links if link["key"] == screen.key)

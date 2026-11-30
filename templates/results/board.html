@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "النتايج" %}{% endblock %}
+{% block content %}
+{% comment %}Results (plan 15 §2.2): new results to look at (abnormal first) and what was asked for and has not come
+back yet. Reception enters them (result.enter); the doctor marks each one seen.{% endcomment %}
+<div class="page-head">
+  <h1>{% translate "النتايج" %}</h1>
+  <p class="page-sub">{% translate "التحاليل والأشعة اللي اتطلبت: اللي رجعت ومحتاجة تتشاف، واللي لسه مستنية." %}</p>
+</div>
+
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <nav class="tabs">
+    <a href="?tab=review" class="tab {% if tab != 'waiting' %}is-active{% endif %}">{% translate "محتاجة تتشاف" %} <span class="num">({{ review|length }})</span></a>
+    <a href="?tab=waiting{% if doctor %}&doctor={{ doctor.pk }}{% endif %}" class="tab {% if tab == 'waiting' %}is-active{% endif %}">{% translate "لسه مستنية" %} <span class="num">({{ waiting|length }})</span></a>
+  </nav>
+  {% if tab == 'waiting' and doctors|length > 1 %}
+  <div class="segmented ms-auto">
+    <a href="?tab=waiting" class="{% if not doctor %}is-active{% endif %}">{% translate "الكل" %}</a>
+    {% for d in doctors %}<a href="?tab=waiting&doctor={{ d.pk }}" class="{% if doctor.pk == d.pk %}is-active{% endif %}">{{ d }}</a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if tab == 'waiting' %}
+{% include "results/partials/waiting_table.html" %}
+{% else %}
+<div class="card overflow-x-auto">
+  <table class="data-table w-full text-sm">
+    <thead><tr><th>{% translate "المريض" %}</th><th>{% translate "التحليل" %}</th><th>{% translate "النتيجة" %}</th><th>{% translate "الطبيعي" %}</th><th>{% translate "التاريخ" %}</th><th></th></tr></thead>
+    <tbody class="divide-y divide-stone-100">
+      {% for r in review %}{% include "results/partials/review_row.html" %}
+      {% empty %}<tr><td colspan="6" class="px-3 py-10 text-center text-stone-500">{% translate "مفيش نتايج جديدة." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

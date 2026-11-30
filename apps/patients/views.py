@@ -66,6 +66,10 @@ def patient_detail(request, pk):
         "condition_form": ChronicConditionForm(),
         "can_reprint": rx_views.can_print(request),
     }
+    if has_perm(request.membership, "result.enter"):  # what reception chases: requests without their result
+        from apps.results import services as results
+
+        ctx["waiting_results"] = list(results.pending(request.organization, patient=patient))
     if can_view_medical:
         ctx["chronic_conditions"] = patient.chronic_conditions.all()
         ctx.update(_medications_ctx(request, patient))

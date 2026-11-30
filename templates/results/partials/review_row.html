@@ -1,0 +1,16 @@
+{% load i18n %}
+<tr id="result-{{ r.pk }}" class="{% if r.reviewed_at %}opacity-60{% endif %}">
+  <td class="px-3 py-2">{% if can.clinical_view %}<a class="link font-semibold" href="{% url 'clinical:record' r.patient_id %}">{{ r.patient.full_name }}</a>{% else %}<span class="font-semibold">{{ r.patient.full_name }}</span>{% endif %}</td>
+  <td class="px-3 py-2" dir="ltr">{{ r.name }}</td>
+  <td class="px-3 py-2"><span class="num font-semibold {% if r.flag %}text-red-700{% endif %}" dir="ltr">{{ r.display_value }}</span>
+    {% if r.flag %}<span class="badge ms-1 bg-red-50 text-red-800">{{ r.get_flag_display }}</span>{% endif %}
+    {% if r.attachment_id and can.clinical_view %}<a class="link ms-1 text-xs" href="{% url 'clinical:attachment_file' r.attachment_id %}" target="_blank">{% icon "paperclip" "size-3.5" %}</a>{% endif %}</td>
+  <td class="num px-3 py-2 text-xs text-stone-500" dir="ltr">{{ r.range_label }}</td>
+  <td class="px-3 py-2 text-xs text-stone-600">{{ r.taken_on|day:"short" }}</td>
+  <td class="px-3 py-2 text-end">
+    {% if r.reviewed_at %}<span class="text-xs text-stone-500">{% icon "check" "size-3.5" %} {% translate "اتراجعت" %}</span>
+    {% elif can.clinical_edit %}
+    <button type="button" class="btn-ghost min-h-8 px-2.5 py-1 text-xs" hx-post="{% url 'results:review' r.pk %}" hx-target="#result-{{ r.pk }}" hx-swap="outerHTML">{% icon "check" "size-3.5" %}{% translate "شفتها" %}</button>
+    {% endif %}
+  </td>
+</tr>

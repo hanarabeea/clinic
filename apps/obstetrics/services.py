@@ -1,6 +1,6 @@
 """Everything that reads or changes the OB/GYN layer (views stay thin; docs/plan/14-obgyn-center.md §14.2)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -381,6 +381,11 @@ class MilestoneRow:
     check: MilestoneCheck | None
     from_date: date
     to_date: date
+    results: list = field(default_factory=list)  # [(test name, LabResult or None)] for a milestone made of tests
+
+    @property
+    def abnormal(self) -> bool:
+        return any(r is not None and r.flag for _name, r in self.results)
 
 
 def milestones_for(pregnancy, profile=None, on=None) -> list[MilestoneRow]:
@@ -392,12 +397,16 @@ def milestones_for(pregnancy, profile=None, on=None) -> list[MilestoneRow]:
     ensure_milestones(pregnancy.organization)  # a clinic that just switched the layer on gets the usual schedule
     start = pregnancy.edd - timedelta(days=calc.TERM_DAYS)
     out = []
-    for m in Milestone.objects.for_org(pregnancy.organization).filter(is_active=True):
+    milestones = list(Milestone.objects.for_org(pregnancy.organization).filter(is_active=True))
+    found = _milestone_results(pregnancy, milestones, start)
+    for m in milestones:
         check = checks.get(m.pk)
         if m.rh_negative_only and not rh_negative and check is None:
             continue
         first, last = m.from_week * 7, m.to_week * 7 + 6
-        if check is not None:
+        results = found.get(m.pk, [])
+        complete = bool(results) and all(r is not None for _name, r in results)
+        if check is not None or complete:
             state = "done"
         elif age < first:
             state = "upcoming"
@@ -405,7 +414,25 @@ def milestones_for(pregnancy, profile=None, on=None) -> list[MilestoneRow]:
             state = "due"
         else:
             state = "overdue"
-        out.append(MilestoneRow(m, state, check, start + timedelta(days=first), start + timedelta(days=last)))
+        out.append(MilestoneRow(m, state, check, start + timedelta(days=first), start + timedelta(days=last),
+                                results))  # fmt: skip
+    return out
+
+
+def _milestone_results(pregnancy, milestones, start) -> dict:
+    """{milestone pk: [(test name, latest result in its window or None)]}: a milestone made of tests is done once each
+    test has a result taken from two weeks before its window opened (results recorded in the results app)."""
+    from apps.results import catalog
+    from apps.results import services as results
+
+    out = {}
+    for m in milestones:
+        keys = [k for k in (m.tests or []) if k in catalog.TESTS]
+        if not keys:
+            continue
+        window = start + timedelta(days=m.from_week * 7) - timedelta(days=14)
+        got = results.for_window(pregnancy.patient, keys, max(window, start))
+        out[m.pk] = [(catalog.TESTS[k].name, got.get(k)) for k in keys]
     return out
 
 
@@ -421,17 +448,18 @@ def toggle_milestone(pregnancy, milestone, *, by, on=None) -> None:
 
 
 DEFAULT_MILESTONES = [
-    # name, kind, from week, to week, Rh-negative only
-    ("سونار تأكيد الحمل وتحديد العمر", MilestoneKind.SCAN, 6, 10, False),
-    ("تحاليل أول الحمل (صورة دم، فصيلة وRh، سكر، بول، فيروسات)", MilestoneKind.LAB, 6, 12, False),
-    ("سونار الشفافية القفوية (NT)", MilestoneKind.SCAN, 11, 13, False),
-    ("سونار رباعي الأبعاد / فحص التشوهات", MilestoneKind.SCAN, 18, 22, False),
-    ("منحنى السكر (GTT)", MilestoneKind.LAB, 24, 28, False),
-    ("حقنة Anti-D", MilestoneKind.OTHER, 28, 30, True),
-    ("صورة دم إعادة", MilestoneKind.LAB, 28, 32, False),
-    ("سونار النمو ووضع الجنين", MilestoneKind.SCAN, 32, 36, False),
-    ("مسحة GBS", MilestoneKind.LAB, 35, 37, False),
-]
+    # name, kind, from week, to week, Rh-negative only, tests that complete it (apps/results/catalog.py)
+    ("سونار تأكيد الحمل وتحديد العمر", MilestoneKind.SCAN, 6, 10, False, []),
+    ("تحاليل أول الحمل (صورة دم، فصيلة وRh، سكر، بول، فيروسات)", MilestoneKind.LAB, 6, 12, False,
+     ["hb", "blood_group", "fbs", "urine_protein", "hbsag", "hcv"]),
+    ("سونار الشفافية القفوية (NT)", MilestoneKind.SCAN, 11, 13, False, []),
+    ("سونار رباعي الأبعاد / فحص التشوهات", MilestoneKind.SCAN, 18, 22, False, []),
+    ("منحنى السكر (GTT)", MilestoneKind.LAB, 24, 28, False, ["ogtt_0", "ogtt_1h", "ogtt_2h"]),
+    ("حقنة Anti-D", MilestoneKind.OTHER, 28, 30, True, []),
+    ("صورة دم إعادة", MilestoneKind.LAB, 28, 32, False, ["hb"]),
+    ("سونار النمو ووضع الجنين", MilestoneKind.SCAN, 32, 36, False, []),
+    ("مسحة GBS", MilestoneKind.LAB, 35, 37, False, ["gbs"]),
+]  # fmt: skip
 
 
 def ensure_milestones(org) -> int:
@@ -439,9 +467,10 @@ def ensure_milestones(org) -> int:
     if Milestone.objects.for_org(org).exists():
         return 0
     Milestone.objects.bulk_create(
-        Milestone(organization=org, name=name, kind=kind, from_week=a, to_week=b, rh_negative_only=rh, order=i)
-        for i, (name, kind, a, b, rh) in enumerate(DEFAULT_MILESTONES)
-    )
+        Milestone(organization=org, name=name, kind=kind, from_week=a, to_week=b, rh_negative_only=rh, order=i,
+                  tests=tests)
+        for i, (name, kind, a, b, rh, tests) in enumerate(DEFAULT_MILESTONES)
+    )  # fmt: skip
     return len(DEFAULT_MILESTONES)
 
 

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "نتايج مستنية" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "نتايج مستنية" %}</h1>
+  <p class="page-sub">{% translate "التحاليل والأشعة اللي الدكاترة طلبوها ولسه نتيجتها ما اتسجلتش. لما الورقة توصل سجّليها هنا." %}</p>
+</div>
+{% include "results/partials/waiting_table.html" %}
+{% endblock %}

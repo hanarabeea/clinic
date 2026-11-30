@@ -138,6 +138,16 @@ results so the doctor sees it before adding.
 - The waiting-room screen shows who is inside and next per doctor, chimes on a call, and can hide names.
 - Reception 403 / other clinic 404 on the new clinical URLs; quality gates green; `tests/test_phase23.py`.
 
+### Phase 24: Definition of Done
+
+- Every lab / imaging request on a final prescription waits for its result until one is entered or marked "not done".
+- Reception (result.enter) enters results from a waiting list or the patient page, one field per known test, with the
+  scan; values are flagged against the catalog's range (the pregnancy range when pregnant); free results too.
+- The doctor sees new results (abnormal first) on a results screen, on the visit page and in a drawer with each test's
+  trend, and marks them seen; a wrong entry is removed only before that.
+- A pregnancy milestone made of tests shows their values and is done when all have come back.
+- Reception 403 on the doctor's results screens, another clinic 404; quality gates green; `tests/test_results.py`.
+
 ## Open questions for the owner
 
 1. Which clinics / centers will use it first: only this OB/GYN center, or general clinics too? (Changes the weight of

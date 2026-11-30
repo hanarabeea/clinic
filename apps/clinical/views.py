@@ -176,6 +176,9 @@ def visit_view(request, pk):
         from . import visit_templates
 
         ctx["visit_templates"] = list(visit_templates.for_doctor(visit.doctor))
+    from apps.results import services as results
+
+    ctx["new_results"] = list(results.to_review(request.organization, patient=visit.patient))
     return render(request, "clinical/visit.html", ctx)
 
 

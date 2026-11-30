@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "تسجيل نتيجة" %}{% endblock %}
+{% block content %}
+{% comment %}Entering one request's result (plan 15 §2.2): one field per test the catalog knows for it ("CBC" → Hb, WBC,
+platelets), or one free field; the paper's scan can go with it.{% endcomment %}
+<div class="page-head">
+  <h1>{% translate "تسجيل نتيجة" %}: <span dir="ltr">{{ req.name }}</span></h1>
+  <p class="page-sub">{{ patient.full_name }} <span class="num" dir="ltr">#{{ patient.file_number }}</span> · {% translate "اتطلب" %} {{ req.prescription.issued_at|day }} · {{ req.prescription.doctor }}</p>
+</div>
+{% if error %}<div class="notice notice-danger mb-4" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}<span>{{ error }}</span></div>{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="card max-w-2xl space-y-4 p-4 sm:p-6">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  {% if tests %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% for t, value in fields %}
+    <div class="form-field">
+      <label for="v-{{ t.key }}"><span dir="ltr">{{ t.name }}</span>{% if t.unit %} <span class="font-normal text-stone-500" dir="ltr">({{ t.unit }})</span>{% endif %}</label>
+      {% if t.qualitative %}
+      <select id="v-{{ t.key }}" name="v_{{ t.key }}"><option value="">{% translate "لسه" %}</option>{% for c in t.choices %}<option value="{{ c }}" {% if value == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+      {% else %}
+      <input id="v-{{ t.key }}" type="text" inputmode="decimal" dir="ltr" name="v_{{ t.key }}" value="{{ value }}" autocomplete="off" class="num">
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="text-xs text-stone-500">{% translate "اللي ما جاش في الورقة سيبيه فاضي." %}</p>
+  {% else %}
+  <div class="form-field">
+    <label for="v-free">{% translate "النتيجة" %}</label>
+    <textarea id="v-free" name="v_free" rows="3" dir="auto" placeholder="{% translate 'اكتبي النتيجة زي ما هي في الورقة، أو ارفعي صورتها تحت' %}"></textarea>
+  </div>
+  {% endif %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    <div class="form-field"><label for="r-date">{% translate "تاريخ التحليل" %}</label><input id="r-date" type="date" name="taken_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <div class="form-field"><label for="r-file">{% translate "صورة الورقة (اختياري)" %}</label><input id="r-file" type="file" name="file" accept="application/pdf,image/jpeg,image/png" capture="environment"></div>
+  </div>
+  <div class="form-field"><label for="r-notes">{% translate "ملاحظات" %}</label><input id="r-notes" type="text" name="notes" maxlength="300"></div>
+  <div class="flex items-center gap-2">
+    <button class="btn-primary">{% translate "حفظ النتيجة" %}</button>
+    <a class="btn-ghost" href="{{ next }}">{% translate "رجوع" %}</a>
+  </div>
+</form>
+{% endblock %}

@@ -63,6 +63,7 @@ MERGE_MOVES = [
     ("patients", "CurrentMedication"),
     ("scheduling", "WaitlistEntry"),
     ("patients", "PastHistoryItem"),
+    ("results", "LabResult"),
 ]
 
 

@@ -79,10 +79,20 @@ stays true between pregnancies. Every form answers with this whole panel again.{
           {% else %}<span class="size-6 shrink-0 rounded-md border border-stone-300"></span>{% endif %}
           <span class="min-w-0 flex-1 basis-48 {% if m.state == 'done' %}text-stone-500{% endif %}">{{ m.milestone.name }}</span>
           <span class="num text-xs text-stone-600">{% blocktranslate with a=m.milestone.from_week b=m.milestone.to_week %}أسبوع {{ a }} لـ{{ b }}{% endblocktranslate %}</span>
-          {% if m.state == "done" %}<span class="badge bg-green-50 text-green-800">{% translate "اتعمل" %} <span dir="ltr" class="num">{{ m.check.done_on|day:"short" }}</span></span>
+          {% if m.state == "done" %}<span class="badge bg-green-50 text-green-800">{% if m.check %}{% translate "اتعمل" %} <span dir="ltr" class="num">{{ m.check.done_on|day:"short" }}</span>{% else %}{% translate "النتايج وصلت" %}{% endif %}</span>
           {% elif m.state == "due" %}<span class="badge bg-sky-50 text-sky-900">{% translate "ميعاده دلوقتي" %}</span>
           {% elif m.state == "overdue" %}<span class="badge bg-amber-50 font-semibold text-amber-900">{% translate "فات ميعاده" %}</span>
           {% else %}<span class="num text-xs text-stone-500" dir="ltr">{{ m.from_date|day:"short" }}</span>{% endif %}
+          {% if m.results %}
+          {# the tests that complete this milestone: their values as they come back (red = outside the normal range) #}
+          <span class="flex basis-full flex-wrap gap-x-3 gap-y-0.5 ps-9 text-xs">
+            {% for name, r in m.results %}
+            <span><span class="text-stone-500" dir="ltr">{{ name }}:</span>
+              {% if r %}<span class="num {% if r.flag %}font-semibold text-red-700{% else %}text-ink{% endif %}" dir="ltr">{{ r.display_value }}</span>
+              {% else %}<span class="text-stone-400">{% translate "لسه" %}</span>{% endif %}</span>
+            {% endfor %}
+          </span>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>

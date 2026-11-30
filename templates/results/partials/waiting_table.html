@@ -1,0 +1,27 @@
+{% load i18n %}
+<div class="card overflow-x-auto">
+  <table class="data-table w-full text-sm">
+    <thead><tr><th>{% translate "المريض" %}</th><th>{% translate "المطلوب" %}</th><th>{% translate "اتطلب" %}</th><th>{% translate "الدكتور" %}</th><th></th></tr></thead>
+    <tbody class="divide-y divide-stone-100">
+      {% for q in waiting %}
+      <tr>
+        <td class="px-3 py-2 font-semibold">{{ q.prescription.patient.full_name }} <span class="num text-xs font-normal text-stone-500" dir="ltr">#{{ q.prescription.patient.file_number }}</span></td>
+        <td class="px-3 py-2" dir="ltr">{{ q.name }}</td>
+        <td class="px-3 py-2 text-xs text-stone-600">{{ q.prescription.issued_at|day:"short" }}</td>
+        <td class="px-3 py-2 text-xs text-stone-600">{{ q.prescription.doctor }}</td>
+        <td class="px-3 py-2 text-end whitespace-nowrap">
+          {% if can.result_enter %}
+          <a class="btn-secondary min-h-8 px-3 py-1 text-xs" href="{% url 'results:enter' q.pk %}?next={{ request.get_full_path|urlencode }}">{% translate "سجّل النتيجة" %}</a>
+          <form method="post" action="{% url 'results:not_done' q.pk %}" class="inline" onsubmit="const r = prompt('{% translate 'ليه ما اتعملش؟ (اختياري)' %}'); if (r === null) { event.preventDefault(); return false; } this.querySelector('[name=reason]').value = r;">
+            {% csrf_token %}<input type="hidden" name="reason"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="btn-ghost min-h-8 px-2 py-1 text-xs">{% translate "ما اتعملش" %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="px-3 py-10 text-center text-stone-500">{% translate "مفيش طلبات مستنية نتيجة." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
