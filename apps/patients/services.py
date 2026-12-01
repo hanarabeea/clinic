@@ -64,6 +64,7 @@ MERGE_MOVES = [
     ("scheduling", "WaitlistEntry"),
     ("patients", "PastHistoryItem"),
     ("results", "LabResult"),
+    ("obstetrics", "FertilityCycle"),
 ]
 
 
@@ -80,7 +81,7 @@ def merge_patients(primary: Patient, duplicate: Patient, *, by=None) -> Patient:
 
     from apps.invoicing import services as invoicing
     from apps.invoicing.models import PatientCoverage
-    from apps.obstetrics.models import ObstetricProfile, Pregnancy, PregnancyStatus
+    from apps.obstetrics.models import FertilityCycle, ObstetricProfile, Pregnancy, PregnancyStatus
     from apps.theatre.models import Admission, AdmissionStatus
 
     if primary.organization_id != duplicate.organization_id:
@@ -103,6 +104,8 @@ def merge_patients(primary: Patient, duplicate: Patient, *, by=None) -> Patient:
     following = Pregnancy.objects.filter(patient__in=(primary, duplicate), status=PregnancyStatus.ACTIVE)
     if following.count() > 1:
         raise MergeError(_("الملفين عليهم حمل متابَع. اقفل واحد منهم الأول."))
+    if FertilityCycle.objects.filter(patient__in=(primary, duplicate), outcome="").count() > 1:
+        raise MergeError(_("الملفين عليهم دورة علاج مفتوحة. اقفل واحدة منهم الأول."))
     staying = Admission.objects.filter(patient__in=(primary, duplicate), status=AdmissionStatus.ADMITTED)
     if staying.count() > 1:
         raise MergeError(_("الملفين مسجلين إقامة دلوقتي. سجّل خروج واحد منهم الأول."))

@@ -23,4 +23,11 @@ urlpatterns = [
     path("org/settings/pregnancy/<int:pk>/", views.milestone_edit, name="milestone_edit"),
     path("desk/visits/<int:pk>/antenatal/", views.antenatal, name="antenatal"),
     path("desk/visits/<int:pk>/antenatal/field/", views.antenatal_field, name="antenatal_field"),
+    path("org/settings/pregnancy/gyn/", views.gyn_settings, name="gyn_settings"),
+    path("desk/patients/<int:pk>/fertility/start/", views.cycle_start, name="cycle_start"),
+    path("desk/fertility/<int:pk>/", views.cycle_update, name="cycle_update"),
+    path("desk/fertility/<int:pk>/scans/", views.scan_add, name="scan_add"),
+    path("desk/fertility/<int:pk>/close/", views.cycle_close, name="cycle_close"),
+    path("desk/fertility/<int:pk>/pregnancy/", views.cycle_pregnancy, name="cycle_pregnancy"),
+    path("desk/fertility-scans/<int:pk>/remove/", views.scan_remove, name="scan_remove"),
 ]

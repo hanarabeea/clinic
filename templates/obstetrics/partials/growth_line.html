@@ -1,0 +1,28 @@
+{% load i18n %}
+{% comment %}What the scan values mean for the day: the estimated weight's percentile (Hadlock), the age each
+measurement fits, the fundal height against the weeks. Swapped in again (out of band) after each value is saved.{% endcomment %}
+<div id="an-growth" {% if oob %}hx-swap-oob="true"{% endif %} class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" aria-live="polite">
+  {% if an_growth %}
+  {% if an_growth.percentile is not None %}
+  <span class="flex items-center gap-1.5">
+    <span class="text-stone-600">{% translate "وزن الجنين" %}</span>
+    <span class="num font-semibold" dir="ltr">{{ an_growth.efw_g }} g</span>
+    {% if an_growth.flag %}
+    <span class="badge bg-red-50 font-semibold text-red-800 ring-1 ring-red-200 ring-inset">{% icon "warning" "size-3.5" %}<span dir="ltr">P{{ an_growth.percentile }}</span> {% if an_growth.flag == "small" %}{% translate "أقل من 10%" %}{% else %}{% translate "أكبر من 90%" %}{% endif %}</span>
+    {% else %}
+    <span class="badge bg-stone-100 text-stone-700" dir="ltr">P{{ an_growth.percentile }}</span>
+    {% endif %}
+    {% if an_growth.efw_computed %}<span class="text-stone-500">{% translate "(محسوب من المقاسات)" %}</span>{% endif %}
+    <span class="text-stone-400">Hadlock</span>
+  </span>
+  {% elif an_growth.efw_g %}
+  <span class="text-stone-500">{% translate "نسبة الوزن بتتحسب من أسبوع 20 لـ42." %}</span>
+  {% endif %}
+  {% for m in an_growth.measurements %}
+  <span class="num {% if m.off %}font-semibold text-red-700{% else %}text-stone-600{% endif %}" dir="ltr" title="{% translate 'العمر اللي المقاس ده بيقول عليه' %}">{{ m.label }} ≈ {{ m.fits_label }}{% if m.off %} ({% if m.diff_days > 0 %}+{% endif %}{{ m.diff_days }}d){% endif %}</span>
+  {% endfor %}
+  {% endif %}
+  {% if an_fundal_off %}
+  <span class="badge bg-amber-50 font-semibold text-amber-900">{% if an_fundal_off > 0 %}{% blocktranslate with n=an_fundal_cm %}ارتفاع الرحم أكبر من الأسابيع بـ{{ n }} سم{% endblocktranslate %}{% else %}{% blocktranslate with n=an_fundal_cm %}ارتفاع الرحم أصغر من الأسابيع بـ{{ n }} سم{% endblocktranslate %}{% endif %}</span>
+  {% endif %}
+</div>

@@ -1,0 +1,44 @@
+{% load i18n %}
+{% comment %}One small chart (apps/obstetrics/charts.Chart): a reference band or reference lines, then the readings as
+dots joined by a line (or, for blood pressure, a bar from the lower to the upper number). A reading outside the
+reference is red and says so in its tooltip; hover a dot for its value.{% endcomment %}
+<figure class="card p-3" data-chart="{{ c.key }}">
+  <figcaption class="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+    <span class="font-semibold text-stone-700">{{ c.title }} <span class="font-normal text-stone-500" dir="ltr">({{ c.unit }})</span></span>
+    {% if c.flagged %}<span class="flex items-center gap-1 font-semibold text-red-700">{% icon "warning" "size-3.5" %}{% blocktranslate count n=c.flagged %}قراءة برة المعدل{% plural %}{{ n }} قراءات برة المعدل{% endblocktranslate %}</span>{% endif %}
+  </figcaption>
+  <svg viewBox="0 0 {{ c.width }} {{ c.height }}" class="h-auto w-full" style="direction:ltr" role="img" aria-label="{{ c.title }}">
+    {# grid and y labels #}
+    {% for y, label in c.y_ticks %}
+    <line x1="{{ c.plot.0 }}" x2="{{ c.plot.2 }}" y1="{{ y }}" y2="{{ y }}" stroke="currentColor" class="text-stone-200" stroke-width="1"/>
+    <text x="{{ c.y_label_x }}" y="{{ y }}" dy="3" text-anchor="end" font-size="9" class="fill-stone-500 num">{{ label }}</text>
+    {% endfor %}
+    {% for x, label in c.x_ticks %}
+    <text x="{{ x }}" y="{{ c.x_label_y }}" text-anchor="middle" font-size="9" class="fill-stone-500 num">{{ label }}</text>
+    {% endfor %}
+    {% if c.band %}<path d="{{ c.band }}" class="fill-brand-soft" stroke="none"><title>{{ c.band_label }}</title></path>{% endif %}
+    {% for y, label in c.refs %}
+    <line x1="{{ c.plot.0 }}" x2="{{ c.plot.2 }}" y1="{{ y }}" y2="{{ y }}" stroke="currentColor" class="text-stone-400" stroke-width="1" stroke-dasharray="4 3"/>
+    <text x="{{ c.plot.2 }}" y="{{ y }}" dy="-3" text-anchor="end" font-size="9" class="fill-stone-600 num">{{ label }}</text>
+    {% endfor %}
+    {% if c.line %}<polyline points="{{ c.line }}" fill="none" stroke="currentColor" class="text-brand" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>{% endif %}
+    {% for x, top, bottom, tip, flagged, hx, hy, hh in c.bars %}
+    <g>
+      <line x1="{{ x }}" x2="{{ x }}" y1="{{ top }}" y2="{{ bottom }}" stroke="currentColor" class="{% if flagged %}text-red-700{% else %}text-brand{% endif %}" stroke-width="4" stroke-linecap="round"/>
+      <rect x="{{ hx }}" y="{{ hy }}" width="16" height="{{ hh }}" fill="transparent"><title>{{ tip }}</title></rect>
+    </g>
+    {% endfor %}
+    {% for x, y, tip, flagged in c.dots %}
+    <g>
+      <circle cx="{{ x }}" cy="{{ y }}" r="4.5" stroke="white" stroke-width="2" class="{% if flagged %}fill-red-700{% else %}fill-brand{% endif %}"/>
+      <circle cx="{{ x }}" cy="{{ y }}" r="11" fill="transparent"><title>{{ tip }}</title></circle>
+    </g>
+    {% endfor %}
+  </svg>
+  {% if c.band_label or c.note %}
+  <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-stone-600">
+    {% if c.band_label %}<span class="flex items-center gap-1"><span class="inline-block h-2.5 w-4 rounded-sm bg-brand-soft"></span>{{ c.band_label }}</span>{% endif %}
+    {% if c.note %}<span>{{ c.note }}</span>{% endif %}
+  </p>
+  {% endif %}
+</figure>

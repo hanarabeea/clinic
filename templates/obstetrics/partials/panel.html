@@ -55,6 +55,7 @@ stays true between pregnancies. Every form answers with this whole panel again.{
       <form class="grid gap-3 px-4 pb-4 sm:grid-cols-2" hx-post="{% url 'obstetrics:details' ob_pregnancy.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
         {% include "partials/field.html" with field=details_form.fetuses %}
         {% include "partials/field.html" with field=details_form.risk_level %}
+        {% include "partials/field.html" with field=details_form.pre_pregnancy_weight_kg %}
         <div class="sm:col-span-2">{% include "partials/field.html" with field=details_form.risk_notes %}</div>
         <div class="sm:col-span-2">{% include "partials/field.html" with field=details_form.notes %}</div>
         <div><button class="btn-primary">{% translate "حفظ" %}</button></div>
@@ -96,6 +97,53 @@ stays true between pregnancies. Every form answers with this whole panel again.{
         </li>
         {% endfor %}
       </ul>
+    </div>
+    {% endif %}
+
+    {# the curves: baby's weight, mother's weight gain, blood pressure, fundal height (plan 15 §3.1, §3.2) #}
+    {% if curves.charts or curves.needs_baseline %}
+    <div class="border-t border-stone-200">
+      <p class="flex flex-wrap items-center gap-x-3 bg-stone-50 px-4 py-1.5 text-xs font-semibold text-stone-600">
+        <span>{% translate "المنحنيات" %}</span>
+        {% if curves.bmi %}<span class="font-normal">{% blocktranslate with b=curves.bmi|stringformat:".1f" c=curves.bmi_label %}قبل الحمل: BMI {{ b }} ({{ c }}){% endblocktranslate %}</span>{% endif %}
+        {% if curves.gain is not None %}
+        <span class="font-normal">{% translate "الزيادة لحد دلوقتي" %} <span class="num font-semibold" dir="ltr">{{ curves.gain|stringformat:"+.1f" }} kg</span>
+          {% if curves.gain_position == "above" %}<span class="badge bg-amber-50 text-amber-900">{% translate "فوق المعدل" %}</span>{% elif curves.gain_position == "below" %}<span class="badge bg-amber-50 text-amber-900">{% translate "تحت المعدل" %}</span>{% endif %}</span>
+        {% endif %}
+      </p>
+      {% if curves.needs_baseline %}
+      <p class="px-4 pt-2 text-xs text-stone-600">{% translate "عشان منحنى زيادة الوزن يظهر: اكتب الوزن قبل الحمل في «عدد الأجنة والخطورة والملاحظات»." %}</p>
+      {% endif %}
+      {% if curves.charts %}
+      <div class="grid gap-3 p-3 sm:grid-cols-2">
+        {% for c in curves.charts %}{% include "obstetrics/partials/chart.html" %}{% endfor %}
+      </div>
+      {% endif %}
+      {% if curves.growth_rows %}
+      <div class="overflow-x-auto px-3 pb-3">
+        <table class="w-full text-xs">
+          <caption class="sr-only">{% translate "مقاسات السونار" %}</caption>
+          <thead class="text-stone-600"><tr>
+            <th class="px-2 py-1 text-start font-semibold">{% translate "العمر" %}</th>
+            <th class="px-2 py-1 text-start font-semibold">{% translate "وزن الجنين" %}</th>
+            <th class="px-2 py-1 text-start font-semibold">{% translate "النسبة" %}</th>
+            <th class="px-2 py-1 text-start font-semibold">BPD</th><th class="px-2 py-1 text-start font-semibold">HC</th>
+            <th class="px-2 py-1 text-start font-semibold">AC</th><th class="px-2 py-1 text-start font-semibold">FL</th>
+          </tr></thead>
+          <tbody class="divide-y divide-stone-100">
+            {% for s, g in curves.growth_rows %}{% if g.efw_g or g.measurements %}
+            <tr>
+              <td class="num px-2 py-1 font-semibold" dir="ltr">{{ s.ga_label }}</td>
+              <td class="num px-2 py-1" dir="ltr">{% if g.efw_g %}{{ g.efw_g }} g{% if g.efw_computed %}*{% endif %}{% else %}-{% endif %}</td>
+              <td class="num px-2 py-1 {% if g.flag %}font-semibold text-red-700{% endif %}" dir="ltr">{% if g.percentile is not None %}P{{ g.percentile }}{% else %}-{% endif %}</td>
+              {% for m in g.cells %}<td class="num px-2 py-1" dir="ltr">{% if m %}<span class="{% if m.off %}font-semibold text-red-700{% endif %}">{{ m.mm }} ({{ m.fits_label }})</span>{% else %}-{% endif %}</td>{% endfor %}
+            </tr>
+            {% endif %}{% endfor %}
+          </tbody>
+        </table>
+        <p class="mt-1 text-[11px] text-stone-500">{% translate "بين القوسين: العمر اللي المقاس بيقول عليه (Hadlock). * الوزن محسوب من المقاسات." %}</p>
+      </div>
+      {% endif %}
     </div>
     {% endif %}
 
@@ -223,26 +271,60 @@ stays true between pregnancies. Every form answers with this whole panel again.{
     {% endif %}
   </section>
 
-  {# ---------------------------------------------------------------- what stays true between pregnancies #}
-  <section class="card">
-    <header class="border-b border-stone-200 bg-stone-50 px-4 py-2"><h3 class="text-[13px] font-semibold text-stone-700">{% translate "بيانات نسا عامة" %}</h3></header>
+  {# ---------------------------------------------------------------- the gynaecology file (plan 15 §3.4) #}
+  <section class="card" id="gyn-file">
+    <header class="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-4 py-2">
+      <h3 class="text-[13px] font-semibold text-stone-700">{% translate "ملف النسا" %}</h3>
+      {% for r in gyn_reminders %}
+      <span class="badge {% if r.state == 'overdue' %}bg-amber-50 font-semibold text-amber-900{% elif r.state == 'soon' %}bg-sky-50 text-sky-900{% else %}bg-stone-100 text-stone-700{% endif %}">{{ r.label }}: <span class="num" dir="ltr">{{ r.due|day }}</span>{% if r.state == "overdue" %} ({% translate "فات" %}){% endif %}</span>
+      {% endfor %}
+    </header>
     {% if can_edit %}
-    <form class="grid gap-3 px-4 py-4 sm:grid-cols-3" hx-post="{% url 'obstetrics:profile' patient.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
-      {% include "partials/field.html" with field=profile_form.blood_group %}
-      {% include "partials/field.html" with field=profile_form.husband_blood_group %}
-      {% include "partials/field.html" with field=profile_form.contraception %}
-      {% include "partials/field.html" with field=profile_form.cycle_days %}
-      {% include "partials/field.html" with field=profile_form.cycle_regular %}
-      <div class="sm:col-span-3">{% include "partials/field.html" with field=profile_form.notes %}</div>
-      <div class="sm:col-span-3"><button class="btn-secondary">{% translate "حفظ" %}</button></div>
+    <form class="space-y-4 px-4 py-4" hx-post="{% url 'obstetrics:profile' patient.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
+      <fieldset class="grid gap-3 sm:grid-cols-3">
+        <legend class="ws-label mb-1">{% translate "الدورة" %}</legend>
+        {% include "partials/field.html" with field=profile_form.last_period %}
+        {% include "partials/field.html" with field=profile_form.cycle_days %}
+        {% include "partials/field.html" with field=profile_form.period_days %}
+        {% include "partials/field.html" with field=profile_form.cycle_regular %}
+        {% include "partials/field.html" with field=profile_form.flow %}
+        {% include "partials/field.html" with field=profile_form.period_pain %}
+        {% include "partials/field.html" with field=profile_form.menopause_year %}
+      </fieldset>
+      <fieldset class="grid gap-3 border-t border-stone-100 pt-3 sm:grid-cols-3">
+        <legend class="ws-label mb-1">{% translate "منع الحمل" %}</legend>
+        {% include "partials/field.html" with field=profile_form.contraception_method %}
+        {% include "partials/field.html" with field=profile_form.contraception_started %}
+        {% include "partials/field.html" with field=profile_form.contraception_until %}
+        <div class="sm:col-span-3">{% include "partials/field.html" with field=profile_form.contraception %}</div>
+      </fieldset>
+      <fieldset class="grid gap-3 border-t border-stone-100 pt-3 sm:grid-cols-4">
+        <legend class="ws-label mb-1">{% translate "مسحة عنق الرحم" %}</legend>
+        {% include "partials/field.html" with field=profile_form.last_pap_on %}
+        {% include "partials/field.html" with field=profile_form.last_pap_result %}
+        {% include "partials/field.html" with field=profile_form.hpv_result %}
+        {% include "partials/field.html" with field=profile_form.screening_due_on %}
+      </fieldset>
+      <fieldset class="grid gap-3 border-t border-stone-100 pt-3 sm:grid-cols-3">
+        <legend class="ws-label mb-1">{% translate "فصيلة الدم وملاحظات" %}</legend>
+        {% include "partials/field.html" with field=profile_form.blood_group %}
+        {% include "partials/field.html" with field=profile_form.husband_blood_group %}
+        <div class="sm:col-span-3">{% include "partials/field.html" with field=profile_form.notes %}</div>
+      </fieldset>
+      <button class="btn-secondary">{% translate "حفظ ملف النسا" %}</button>
     </form>
     {% else %}
     <dl class="grid gap-x-6 gap-y-2 px-4 py-3 sm:grid-cols-3">
       <div><dt class="ws-label">{% translate "فصيلة الدم" %}</dt><dd dir="ltr" class="text-end">{{ ob_profile.blood_group|default:"-" }}</dd></div>
-      <div><dt class="ws-label">{% translate "فصيلة دم الزوج" %}</dt><dd dir="ltr" class="text-end">{{ ob_profile.husband_blood_group|default:"-" }}</dd></div>
-      <div><dt class="ws-label">{% translate "وسيلة منع الحمل" %}</dt><dd>{{ ob_profile.contraception|default:"-" }}</dd></div>
+      <div><dt class="ws-label">{% translate "آخر دورة" %}</dt><dd dir="ltr" class="text-end">{% if ob_profile.last_period %}{{ ob_profile.last_period|day }}{% else %}-{% endif %}</dd></div>
+      <div><dt class="ws-label">{% translate "وسيلة منع الحمل" %}</dt><dd>{{ ob_profile.get_contraception_method_display|default:ob_profile.contraception|default:"-" }}</dd></div>
+      <div><dt class="ws-label">{% translate "آخر مسحة" %}</dt><dd dir="ltr" class="text-end">{% if ob_profile.last_pap_on %}{{ ob_profile.last_pap_on|day }} {{ ob_profile.get_last_pap_result_display }}{% else %}-{% endif %}</dd></div>
+      {% if ob_profile.menopause_year %}<div><dt class="ws-label">{% translate "انقطاع الدورة" %}</dt><dd class="num">{{ ob_profile.menopause_year }}</dd></div>{% endif %}
     </dl>
     {% endif %}
   </section>
+
+  {# ---------------------------------------------------------------- infertility follow-up (plan 15 §3.5) #}
+  {% include "obstetrics/partials/fertility.html" %}
   {% endif %}
 </div>

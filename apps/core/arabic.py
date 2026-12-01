@@ -11,3 +11,11 @@ def normalize_arabic(text: str) -> str:
         return ""
     text = _DIACRITICS.sub("", text).replace(_TATWEEL, "")
     return re.sub(r"\s+", " ", text.translate(_MAP)).strip()
+
+
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
+
+
+def to_western_digits(text: str) -> str:
+    """Arabic-Indic (and Persian) digits and the Arabic decimal mark as 0-9 and "."."""
+    return (text or "").translate(_DIGITS)

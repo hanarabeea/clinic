@@ -1,0 +1,121 @@
+{% load i18n %}
+{% comment %}Infertility follow-up inside the pregnancy file: the open treatment cycle (its dates, its follicle scans
+with two charts, closing it or starting the pregnancy it gave) and the earlier cycles in one line each.{% endcomment %}
+<section class="card" id="fertility">
+  <header class="flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50 px-4 py-2">
+    <h3 class="text-[13px] font-semibold text-stone-700">{% translate "متابعة تأخر الإنجاب" %}</h3>
+    {% if cycle %}<span class="badge bg-brand-soft text-brand">{{ cycle.cycle.get_kind_display }}</span>
+    <span class="num text-xs text-stone-600">{% blocktranslate with d=cycle.cycle.started_on|day %}من {{ d }}{% endblocktranslate %}</span>{% endif %}
+  </header>
+
+  {% if cycle %}
+  {% with c=cycle.cycle %}
+  {% if cycle.scans %}
+  <div class="overflow-x-auto px-4 pt-3">
+    <table class="w-full text-xs">
+      <caption class="sr-only">{% translate "متابعة البويضات" %}</caption>
+      <thead class="text-stone-600"><tr>
+        <th class="px-2 py-1 text-start font-semibold">{% translate "اليوم" %}</th>
+        <th class="px-2 py-1 text-start font-semibold">{% translate "التاريخ" %}</th>
+        <th class="px-2 py-1 text-start font-semibold">{% translate "اليمين (مم)" %}</th>
+        <th class="px-2 py-1 text-start font-semibold">{% translate "الشمال (مم)" %}</th>
+        <th class="px-2 py-1 text-start font-semibold">{% translate "البطانة" %}</th>
+        <th class="px-2 py-1"></th>
+      </tr></thead>
+      <tbody class="divide-y divide-stone-100">
+        {% for s in cycle.scans %}
+        <tr>
+          <td class="num px-2 py-1 font-semibold">{{ s.day }}</td>
+          <td class="num px-2 py-1" dir="ltr">{{ s.scanned_on|day:"short" }}</td>
+          <td class="num px-2 py-1" dir="ltr">{{ s.right_mm|join:", "|default:"-" }}</td>
+          <td class="num px-2 py-1" dir="ltr">{{ s.left_mm|join:", "|default:"-" }}</td>
+          <td class="num px-2 py-1" dir="ltr">{{ s.endometrium_mm|default_if_none:"-" }}</td>
+          <td class="px-2 py-1 text-end">{% if can_edit %}<button type="button" class="text-xs font-semibold text-red-700 hover:underline" hx-post="{% url 'obstetrics:scan_remove' s.pk %}" hx-target="#ob-panel" hx-swap="outerHTML" hx-confirm="{% translate 'تشيل السطر ده؟' %}">{% translate "شيله" %}</button>{% endif %}</td>
+        </tr>
+        {% if s.notes %}<tr><td></td><td colspan="5" class="px-2 pb-1 text-stone-600" dir="auto">{{ s.notes }}</td></tr>{% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if cycle.charts %}
+  <div class="grid gap-3 p-3 sm:grid-cols-2">{% for c in cycle.charts %}{% include "obstetrics/partials/chart.html" %}{% endfor %}</div>
+  {% endif %}
+  {% else %}
+  <p class="px-4 pt-3 text-xs text-stone-600">{% translate "لسه مفيش سونار متسجل في الدورة دي." %}</p>
+  {% endif %}
+
+  {% if can_edit %}
+  <form class="grid gap-3 border-t border-stone-100 px-4 py-3 sm:grid-cols-4" hx-post="{% url 'obstetrics:scan_add' c.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
+    <p class="ws-label sm:col-span-4">{% translate "سونار متابعة بويضات" %}</p>
+    {% include "partials/field.html" with field=scan_form.scanned_on %}
+    {% include "partials/field.html" with field=scan_form.right %}
+    {% include "partials/field.html" with field=scan_form.left %}
+    {% include "partials/field.html" with field=scan_form.endometrium %}
+    <div class="sm:col-span-3">{% include "partials/field.html" with field=scan_form.notes %}</div>
+    <div class="flex items-end"><button class="btn-primary w-full">{% translate "إضافة" %}</button></div>
+    <p class="text-[11px] text-stone-500 sm:col-span-4">{% translate "اكتب مقاسات البويضات بالمليمتر بمسافة بينها، مثلاً: 18 16 12" %}</p>
+  </form>
+
+  <details class="group border-t border-stone-100" {% if cycle_form.is_bound %}open{% endif %}>
+    <summary class="flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 font-semibold text-stone-700 hover:text-brand [&::-webkit-details-marker]:hidden">{% icon "calendar-blank" "size-4 text-stone-500" %}{% translate "التواريخ والبروتوكول" %}{% icon "caret-down" "size-3.5 transition-transform group-open:rotate-180" %}</summary>
+    <form class="grid gap-3 px-4 pb-4 sm:grid-cols-3" hx-post="{% url 'obstetrics:cycle_update' c.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
+      {% include "partials/field.html" with field=cycle_form.kind %}
+      <div class="sm:col-span-2">{% include "partials/field.html" with field=cycle_form.protocol %}</div>
+      {% include "partials/field.html" with field=cycle_form.trigger_on %}
+      {% include "partials/field.html" with field=cycle_form.iui_on %}
+      {% include "partials/field.html" with field=cycle_form.retrieval_on %}
+      {% include "partials/field.html" with field=cycle_form.transfer_on %}
+      {% include "partials/field.html" with field=cycle_form.embryo_age_days %}
+      {% include "partials/field.html" with field=cycle_form.embryos_transferred %}
+      <div class="sm:col-span-3">{% include "partials/field.html" with field=cycle_form.notes %}</div>
+      <div class="sm:col-span-3"><button class="btn-secondary">{% translate "حفظ" %}</button></div>
+    </form>
+  </details>
+  {% else %}
+  <dl class="grid gap-x-6 gap-y-1 border-t border-stone-100 px-4 py-3 text-xs sm:grid-cols-4">
+    {% if c.trigger_on %}<div><dt class="ws-label">{% translate "حقنة التفجير" %}</dt><dd class="num" dir="ltr">{{ c.trigger_on|day }}</dd></div>{% endif %}
+    {% if c.iui_on %}<div><dt class="ws-label">IUI</dt><dd class="num" dir="ltr">{{ c.iui_on|day }}</dd></div>{% endif %}
+    {% if c.transfer_on %}<div><dt class="ws-label">{% translate "نقل الأجنة" %}</dt><dd class="num" dir="ltr">{{ c.transfer_on|day }}</dd></div>{% endif %}
+    {% if c.protocol %}<div class="sm:col-span-4"><dt class="ws-label">{% translate "البروتوكول" %}</dt><dd dir="auto">{{ c.protocol }}</dd></div>{% endif %}
+  </dl>
+  {% endif %}
+
+  {% if can_edit %}
+  <div class="flex flex-wrap items-center gap-2 border-t border-stone-100 px-4 py-3">
+    {% if cycle.can_date and not ob_pregnancy %}
+    <form hx-post="{% url 'obstetrics:cycle_pregnancy' c.pk %}" hx-target="#ob-panel" hx-swap="outerHTML" hx-confirm="{% translate 'تبدأ متابعة الحمل محسوب من تواريخ الدورة دي؟' %}">
+      <button class="btn-primary">{% icon "baby" "size-4" %}{% translate "حصل حمل: ابدأ متابعته من تواريخ الدورة" %}</button>
+    </form>
+    {% endif %}
+    <form class="flex flex-wrap items-center gap-2" hx-post="{% url 'obstetrics:cycle_close' c.pk %}" hx-target="#ob-panel" hx-swap="outerHTML" hx-confirm="{% translate 'تقفل الدورة دي؟' %}">
+      <label class="sr-only" for="cycle-outcome">{% translate "النتيجة" %}</label>
+      <select id="cycle-outcome" name="outcome" class="min-h-9 py-1 text-sm">{% for key, text in cycle_close_form.fields.outcome.choices %}<option value="{{ key }}">{{ text }}</option>{% endfor %}</select>
+      <button class="btn-ghost min-h-9 px-3 py-1 text-sm">{% translate "اقفل الدورة" %}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% endwith %}
+
+  {% elif can_edit %}
+  <form class="grid gap-3 px-4 py-4 sm:grid-cols-3" hx-post="{% url 'obstetrics:cycle_start' patient.pk %}" hx-target="#ob-panel" hx-swap="outerHTML">
+    {% include "partials/field.html" with field=cycle_start_form.kind %}
+    {% include "partials/field.html" with field=cycle_start_form.started_on %}
+    {% include "partials/field.html" with field=cycle_start_form.protocol %}
+    <div class="sm:col-span-3"><button class="btn-secondary">{% icon "plus" "size-4" %}{% translate "ابدأ دورة علاج" %}</button></div>
+  </form>
+  {% else %}
+  <p class="px-4 py-3 text-stone-600">{% translate "مفيش دورة علاج مفتوحة." %}</p>
+  {% endif %}
+
+  {% if past_cycles %}
+  <ul class="divide-y divide-stone-100 border-t border-stone-200 text-xs">
+    {% for p in past_cycles %}
+    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+      <span class="num w-24 shrink-0" dir="ltr">{{ p.started_on|day:"short" }} {{ p.started_on.year }}</span>
+      <span class="font-semibold">{{ p.get_kind_display }}</span>
+      <span class="badge {% if p.outcome == 'pregnant' %}bg-green-50 text-green-800{% else %}bg-stone-100 text-stone-700{% endif %}">{{ p.get_outcome_display }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

@@ -1,7 +1,17 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import AntenatalVisit, Milestone, MilestoneCheck, ObstetricProfile, Pregnancy, PregnancyHistory
+from .models import (
+    AntenatalVisit,
+    FertilityCycle,
+    FollicleScan,
+    Milestone,
+    MilestoneCheck,
+    ObstetricProfile,
+    ObstetricSettings,
+    Pregnancy,
+    PregnancyHistory,
+)
 
 
 @admin.register(ObstetricProfile)
@@ -43,3 +53,28 @@ class MilestoneAdmin(admin.ModelAdmin):
 class MilestoneCheckAdmin(SimpleHistoryAdmin):
     list_display = ("pregnancy", "milestone", "done_on", "recorded_by")
     raw_id_fields = ("pregnancy", "milestone", "recorded_by")
+
+
+@admin.register(ObstetricSettings)
+class ObstetricSettingsAdmin(SimpleHistoryAdmin):
+    list_display = ("organization", "pap_interval_years", "contraception_remind_days", "reminders_enabled")
+
+
+class FollicleScanInline(admin.TabularInline):
+    model = FollicleScan
+    extra = 0
+    fields = ("scanned_on", "right_mm", "left_mm", "endometrium_mm", "notes", "is_removed")
+
+
+@admin.register(FertilityCycle)
+class FertilityCycleAdmin(SimpleHistoryAdmin):
+    list_display = ("patient", "organization", "kind", "started_on", "outcome", "transfer_on")
+    list_filter = ("organization", "kind", "outcome")
+    raw_id_fields = ("patient", "doctor", "pregnancy", "created_by")
+    inlines = [FollicleScanInline]
+
+
+@admin.register(FollicleScan)
+class FollicleScanAdmin(SimpleHistoryAdmin):
+    list_display = ("cycle", "organization", "scanned_on", "endometrium_mm", "is_removed")
+    raw_id_fields = ("cycle", "recorded_by")

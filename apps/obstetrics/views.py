@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import has_perm, require_perm
@@ -21,10 +22,28 @@ from apps.clinical.views import desk_unlocked
 from apps.doctors.services import current_doctor
 from apps.patients.models import Patient
 
-from . import services
-from .context import antenatal_ctx, overview
-from .forms import DatingForm, DetailsForm, OutcomeForm, ProfileForm
-from .models import AntenatalVisit, Milestone, Pregnancy, PregnancyHistory
+from . import curves, fertility, gyn, services
+from .context import antenatal_ctx, growth_ctx, overview
+from .forms import (
+    CycleCloseForm,
+    CycleForm,
+    CycleStartForm,
+    DatingForm,
+    DetailsForm,
+    ObstetricSettingsForm,
+    OutcomeForm,
+    ProfileForm,
+    ScanForm,
+)
+from .models import (
+    AntenatalVisit,
+    FertilityCycle,
+    FollicleScan,
+    Milestone,
+    ObstetricSettings,
+    Pregnancy,
+    PregnancyHistory,
+)
 
 
 def _patient(request, pk):
@@ -60,6 +79,10 @@ def _panel_ctx(request, patient, *, error="", forms=None):
         else None
     )
     dating = services.dating_of(pregnancy) if pregnancy else services.Dating(cycle_days=profile.cycle_days or 28)
+    if pregnancy is not None:
+        ctx["curves"] = curves.for_pregnancy(pregnancy, sheets)
+    cycles = list(fertility.cycles_of(patient))
+    current_cycle = next((c for c in cycles if c.is_open), None)
     ctx.update(
         {
             "patient": patient,
@@ -91,6 +114,7 @@ def _panel_ctx(request, patient, *, error="", forms=None):
                     "risk_level": pregnancy.risk_level,
                     "risk_notes": pregnancy.risk_notes,
                     "notes": pregnancy.notes,
+                    "pre_pregnancy_weight_kg": pregnancy.pre_pregnancy_weight_kg,
                 }
                 if pregnancy
                 else None
@@ -98,6 +122,13 @@ def _panel_ctx(request, patient, *, error="", forms=None):
             "close_form": forms.get("close") or OutcomeForm(initial={"ended_on": on}, prefix="close"),
             "history_form": forms.get("history") or OutcomeForm(prefix="past"),
             "profile_form": forms.get("profile") or ProfileForm(instance=profile),
+            "gyn_reminders": gyn.reminders(profile, on),
+            "cycle": fertility.view(current_cycle) if current_cycle else None,
+            "past_cycles": [c for c in cycles if not c.is_open],
+            "cycle_start_form": forms.get("cycle_start") or CycleStartForm(initial={"started_on": on}),
+            "cycle_form": forms.get("cycle") or (CycleForm(instance=current_cycle) if current_cycle else None),
+            "scan_form": forms.get("scan") or ScanForm(initial={"scanned_on": on}),
+            "cycle_close_form": CycleCloseForm(),
         }
     )
     return ctx
@@ -299,10 +330,12 @@ def history_remove(request, pk):
 @desk_unlocked
 def profile_save(request, pk):
     patient = _patient(request, pk)
-    form = ProfileForm(request.POST, instance=services.profile_for(patient))
+    profile = services.profile_for(patient)
+    form = ProfileForm(request.POST, instance=profile)
     if not form.is_valid():
         return _panel(request, patient, error=_form_error(form), forms={"profile": form})
-    form.save()
+    data = {name: form.cleaned_data[name] for name in form.Meta.fields if name in form.cleaned_data}
+    gyn.save_profile(profile, data, changed=set(form.changed_data))
     return _panel(request, patient, changed=True)
 
 
@@ -321,11 +354,20 @@ def milestone_toggle(request, pk, milestone_pk):
 @desk_unlocked
 def antenatal_field(request, pk):
     visit = _visit(request, pk)
+    field = request.POST.get("field", "")
     try:
-        services.save_antenatal_field(visit, request.POST.get("field", ""), request.POST.get("value", ""))
+        services.save_antenatal_field(visit, field, request.POST.get("value", ""))
     except ValidationError as e:
         return render(request, "clinical/partials/autosave.html", {"error": " ".join(e.messages)})
-    return render(request, "clinical/partials/autosave.html", {"saved_at": timezone.now()})
+    resp = render(request, "clinical/partials/autosave.html", {"saved_at": timezone.now()})
+    if field in GROWTH_FIELDS:
+        # the percentile line under the scan values follows what was just typed (an out-of-band swap)
+        line = render(request, "obstetrics/partials/growth_line.html", {**growth_ctx(visit), "oob": True})
+        resp.content += line.content
+    return resp
+
+
+GROWTH_FIELDS = {"efw_g", "bpd_mm", "hc_mm", "ac_mm", "fl_mm", "fundal_height_cm"}
 
 
 # --- the clinic's follow-up schedule (Settings → متابعة الحمل) -----------------------------------------------------
@@ -343,7 +385,11 @@ def milestones(request):
     _obgyn_or_404(request)
     org = request.organization
     services.ensure_milestones(org)
-    ctx = {"milestones": Milestone.objects.for_org(org).order_by("from_week", "order", "id"), "tab": "pregnancy"}
+    ctx = {
+        "milestones": Milestone.objects.for_org(org).order_by("from_week", "order", "id"),
+        "tab": "pregnancy",
+        "gyn_form": ObstetricSettingsForm(instance=ObstetricSettings.for_org(org)),
+    }
     return render(request, "obstetrics/milestones.html", ctx)
 
 
@@ -364,3 +410,122 @@ def milestone_edit(request, pk=None):
         audit.log("obstetrics.milestone", request=request, target=obj, summary=obj.name)
         return redirect("obstetrics:milestones")
     return render(request, "obstetrics/milestone_form.html", {"form": form, "milestone": milestone, "tab": "pregnancy"})
+
+
+@require_POST
+@require_perm("settings.manage")
+def gyn_settings(request):
+    """The gynaecology reminders (Settings → متابعة الحمل)."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+
+    _obgyn_or_404(request)
+    form = ObstetricSettingsForm(request.POST, instance=ObstetricSettings.for_org(request.organization))
+    if form.is_valid():
+        form.save()
+        audit.log("obstetrics.settings", request=request, target=form.instance)
+        messages.success(request, _("اتحفظ."))
+    else:
+        messages.error(request, _form_error(form))
+    return redirect("obstetrics:milestones")
+
+
+# --- infertility follow-up (docs/plan/15-enhancements.md §3.5) -----------------------------------------------------
+
+
+def _cycle(request, pk):
+    if not services.enabled(request.organization):
+        raise Http404
+    return get_object_or_404(FertilityCycle.objects.for_org(request.organization).select_related("patient"), pk=pk)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def cycle_start(request, pk):
+    patient = _patient(request, pk)
+    form = CycleStartForm(request.POST)
+    if not form.is_valid():
+        return _panel(request, patient, error=_form_error(form), forms={"cycle_start": form})
+    try:
+        fertility.start_cycle(patient, by=request.user, doctor=current_doctor(request), **form.cleaned_data)
+    except fertility.FertilityError as e:
+        return _panel(request, patient, error=str(e), forms={"cycle_start": form})
+    audit.log("fertility.cycle_started", request=request, target=patient)
+    return _panel(request, patient)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def cycle_update(request, pk):
+    cycle = _cycle(request, pk)
+    form = CycleForm(request.POST, instance=FertilityCycle(organization=cycle.organization))
+    if not form.is_valid():
+        return _panel(request, cycle.patient, error=_form_error(form), forms={"cycle": form})
+    try:
+        fertility.update_cycle(cycle, **{name: form.cleaned_data[name] for name in CycleForm.Meta.fields})
+    except fertility.FertilityError as e:
+        return _panel(request, cycle.patient, error=str(e), forms={"cycle": form})
+    return _panel(request, cycle.patient)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def scan_add(request, pk):
+    cycle = _cycle(request, pk)
+    form = ScanForm(request.POST)
+    if not form.is_valid():
+        return _panel(request, cycle.patient, error=_form_error(form), forms={"scan": form})
+    try:
+        fertility.add_scan(cycle, by=request.user, **form.cleaned_data)
+    except fertility.FertilityError as e:
+        return _panel(request, cycle.patient, error=str(e), forms={"scan": form})
+    return _panel(request, cycle.patient)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def scan_remove(request, pk):
+    if not services.enabled(request.organization):
+        raise Http404
+    scan = get_object_or_404(
+        FollicleScan.objects.for_org(request.organization).select_related("cycle", "cycle__patient"), pk=pk
+    )
+    try:
+        fertility.remove_scan(scan)
+    except fertility.FertilityError as e:
+        return _panel(request, scan.cycle.patient, error=str(e))
+    return _panel(request, scan.cycle.patient)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def cycle_close(request, pk):
+    cycle = _cycle(request, pk)
+    form = CycleCloseForm(request.POST)
+    if not form.is_valid():
+        return _panel(request, cycle.patient, error=_form_error(form))
+    try:
+        fertility.close_cycle(cycle, form.cleaned_data["outcome"])
+    except fertility.FertilityError as e:
+        return _panel(request, cycle.patient, error=str(e))
+    audit.log("fertility.cycle_closed", request=request, target=cycle.patient, summary=form.cleaned_data["outcome"])
+    return _panel(request, cycle.patient)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def cycle_pregnancy(request, pk):
+    """The cycle gave a pregnancy: follow it, dated from the transfer / IUI / trigger."""
+    cycle = _cycle(request, pk)
+    try:
+        pregnancy = fertility.start_pregnancy(cycle, by=request.user, doctor=current_doctor(request))
+    except fertility.FertilityError as e:
+        return _panel(request, cycle.patient, error=str(e))
+    audit.log("pregnancy.started", request=request, target=cycle.patient, summary=f"EDD {pregnancy.edd:%Y-%m-%d}")
+    return _panel(request, cycle.patient, changed=True)

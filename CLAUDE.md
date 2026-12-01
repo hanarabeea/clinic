@@ -1183,3 +1183,47 @@ gotchas and conventions introduced in that phase.
 - Fixed while closing this phase: `seed_center` now counts its weekly steps (buy / pay suppliers / operation) in
   working days. Counted on the calendar, a 12-day run that started on a Tuesday put both supplier-payment days on the
   skipped Friday, so `test_seed_center` failed on some days of the week only.
+
+## OB/GYN depth notes (Phase 25, 2026-12-01)
+- Plan 15 §3.1, §3.2, §3.4, §3.5. All inside `apps/obstetrics`, OB/GYN clinics only, `clinical.view` / `clinical.edit`.
+- **Growth reference = Hadlock** (`growth.py`, pure): EFW percentile (Radiology 1991: ln mean = 0.578 + 0.332·GA −
+  0.00354·GA², SD 12.7 %), EFW from BPD/HC/AC/FL when the machine's weight is blank (Hadlock 1985, shown as
+  "محسوب"), the age each measurement fits (Hadlock 1984), flagged beyond `size_tolerance_days` (14 d, 21 after 30 w).
+  Percentile only 20-42 weeks. INTERGROWTH-21st was not built (no checkable closed formula): plan 15 Q4 says so.
+  IOM 2009 weight gain by pre-pregnancy BMI (`IOM`, first trimester 0.5-2 kg then the weekly rate), fundal height =
+  weeks ±3 cm (20-36 w), pre-eclampsia signs = BP ≥ 140/90 or urine albumin ≥ + after 20 weeks. **A doctor should
+  review these thresholds before go-live.** Nothing derived is stored: `AntenatalVisit.ga_days` + the values are.
+- `Pregnancy.pre_pregnancy_weight_kg` (details form). Height = the patient's latest `Vitals.height_cm`. The mother's
+  readings (`curves.mother_readings`) are every visit's vitals inside the pregnancy, not only visits with a sheet.
+- `risk_flags` now adds the pre-eclampsia signs (latest reading after 20 w) and a latest EFW below P10 / above P90.
+- Charts: `charts.build()` → `Chart` → `templates/obstetrics/partials/chart.html` (inline SVG, no JS; native `<title>`
+  tooltips on a larger hit circle; band = `fill-brand-soft`, readings `brand`, outside = red + said in the tooltip and a
+  count in the caption). **Every coordinate is a preformatted string (`_n`)**: Django's Arabic locale would print
+  "٫"/"," in floats. Same for numbers shown in text (`stringformat:".1f"`, not `floatformat`). Gotcha met: never reuse
+  the names `top` / `bottom` inside `build()` — `py()` reads them as the plot edges.
+- Antenatal autosave of a growth field (`views.GROWTH_FIELDS`) appends `growth_line.html` as an `hx-swap-oob` block,
+  so the percentile under the scan values follows the typing (`context.growth_ctx`).
+- Gynaecology file = new fields on `ObstetricProfile` (last period, period days, flow, pain, menopause year,
+  `contraception_method` + started / until, last Pap + result, HPV, `screening_due_on`); the old `contraception` text
+  is now "details". `gyn.save_profile(profile, data, changed=)` fills `contraception_until` (`CONTRACEPTION_DAYS`:
+  copper IUD 10 y, hormonal 5 y, implant 3 y, injection 12 w) and `screening_due_on` (last Pap +
+  `ObstetricSettings.pap_interval_years`) unless the doctor typed one. `ObstetricSettings` (one per org, `for_org`):
+  interval, `contraception_remind_days`, `reminders_enabled`; edited under Settings → متابعة الحمل
+  (`obstetrics:gyn_settings`, settings.manage).
+- Reminders: scheduler job `gyn_reminders` (6 h) → `gyn.notify_due()`: events `contraception_due` (within the notice
+  days, key `contra:<profile>:<date>`) and `screening_due` (due within the last 60 days, not while pregnant, key
+  `pap:<profile>:<date>`), through `enqueue_for_patient`. Variables `{method_name}`, `{due_date}`. Both templates are
+  OB/GYN-only and in `LATER_EVENTS` (run `seed_notifications` on existing clinics; run.bat does).
+- Infertility: `FertilityCycle` (one open per patient, partial unique; kind natural / induction / IUI / IVF; trigger,
+  IUI, retrieval, transfer dates; outcome "" = open) + `FollicleScan` (`right_mm` / `left_mm` JSON lists, endometrium;
+  `is_removed`, never deleted). `fertility.py`: `parse_sizes` ("18 16, 12" and Arabic digits; 2-40 mm), `start_cycle`,
+  `update_cycle`, `add_scan`, `remove_scan`, `close_cycle`, `dating_for` (transfer → IVF method; IUI, else trigger +
+  1 day = conception → LMP-equivalent two weeks earlier, with a note on the pregnancy), `start_pregnancy` (closes the
+  cycle as pregnant), `view` (table + charts "أكبر بويضة" with the 18 mm line, "سمك بطانة الرحم" with 7 mm).
+  Card `obstetrics/partials/fertility.html` in the pregnancy panel. `FertilityCycle` is in `MERGE_MOVES`; a merge is
+  refused while both files have an open cycle.
+- `apps/core/arabic.to_western_digits()` (Arabic-Indic / Persian digits and "٫").
+- Tests: `tests/test_phase25.py` (Hadlock table values, IOM, charts on one scale, the sheet's live line, flags, due
+  dates, reminders once per date, cycles and dating, cross-clinic 404 / reception 403, merge).
+- Local gotcha: after the machine sleeps the embedded Postgres on 54339 may be gone and `runserver` hangs at start:
+  `.venv/Scripts/python scripts/devdb.py start`.

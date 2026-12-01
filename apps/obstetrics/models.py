@@ -28,6 +28,51 @@ class BloodGroup(models.TextChoices):
     O_NEG = "O-", "O-"
 
 
+class Flow(models.TextChoices):
+    LIGHT = "light", _("قليلة")
+    NORMAL = "normal", _("عادية")
+    HEAVY = "heavy", _("كتيرة")
+
+
+class PeriodPain(models.TextChoices):
+    NONE = "none", _("مفيش")
+    MILD = "mild", _("خفيف")
+    SEVERE = "severe", _("شديد")
+
+
+class Contraception(models.TextChoices):
+    NONE = "none", _("مفيش")
+    PILLS = "pills", _("حبوب")
+    COPPER_IUD = "copper_iud", _("لولب نحاس")
+    HORMONAL_IUD = "hormonal_iud", _("لولب هرموني")
+    IMPLANT = "implant", _("كبسولة تحت الجلد")
+    INJECTION = "injection", _("حقنة")
+    CONDOM = "condom", _("واقي")
+    OTHER = "other", _("غير كده")
+
+
+# how long a method lasts before it is changed / repeated (the date is filled in, the doctor can change it)
+CONTRACEPTION_DAYS = {
+    Contraception.COPPER_IUD: 10 * 365,
+    Contraception.HORMONAL_IUD: 5 * 365,
+    Contraception.IMPLANT: 3 * 365,
+    Contraception.INJECTION: 12 * 7,  # three-monthly injection: due again at 12 weeks
+}
+
+
+class PapResult(models.TextChoices):
+    NORMAL = "normal", _("سليمة")
+    ASCUS = "ascus", "ASC-US"
+    LSIL = "lsil", "LSIL"
+    HSIL = "hsil", "HSIL"
+    OTHER = "other", _("غير كده")
+
+
+class HpvResult(models.TextChoices):
+    NEGATIVE = "negative", _("سلبي")
+    POSITIVE = "positive", _("إيجابي")
+
+
 class ObstetricProfile(TenantScopedModel):
     """What stays true of the woman between pregnancies. G/P/A/L are *not* stored here: they are counted from her
     obstetric history and her current pregnancy (services.gpal), so they can never disagree with it."""
@@ -39,8 +84,29 @@ class ObstetricProfile(TenantScopedModel):
         _("طول الدورة (يوم)"), null=True, blank=True, validators=[MinValueValidator(15), MaxValueValidator(60)]
     )
     cycle_regular = models.BooleanField(_("الدورة منتظمة"), null=True, blank=True)
-    contraception = models.CharField(_("وسيلة منع الحمل"), max_length=100, blank=True)
+    contraception = models.CharField(_("تفاصيل وسيلة منع الحمل"), max_length=100, blank=True)
     notes = models.TextField(_("ملاحظات نسا وتوليد"), blank=True)
+
+    # the gynaecology file (docs/plan/15-enhancements.md §3.4): menstrual history, contraception, screening
+    last_period = models.DateField(_("أول يوم في آخر دورة"), null=True, blank=True)
+    period_days = models.PositiveSmallIntegerField(
+        _("مدة الدورة (يوم)"), null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(15)]
+    )
+    flow = models.CharField(_("كمية الدم"), max_length=6, choices=Flow.choices, blank=True)
+    period_pain = models.CharField(_("ألم الدورة"), max_length=6, choices=PeriodPain.choices, blank=True)
+    menopause_year = models.PositiveSmallIntegerField(
+        _("سنة انقطاع الدورة"), null=True, blank=True, validators=[MinValueValidator(1950), MaxValueValidator(2100)]
+    )
+    contraception_method = models.CharField(
+        _("وسيلة منع الحمل"), max_length=16, choices=Contraception.choices, blank=True
+    )
+    contraception_started = models.DateField(_("من تاريخ"), null=True, blank=True)
+    # when it has to be changed / repeated: the patient gets a reminder before (ObstetricSettings)
+    contraception_until = models.DateField(_("ميعاد التغيير"), null=True, blank=True)
+    last_pap_on = models.DateField(_("آخر مسحة عنق رحم"), null=True, blank=True)
+    last_pap_result = models.CharField(_("نتيجتها"), max_length=8, choices=PapResult.choices, blank=True)
+    hpv_result = models.CharField(_("فحص HPV"), max_length=8, choices=HpvResult.choices, blank=True)
+    screening_due_on = models.DateField(_("ميعاد المسحة الجاية"), null=True, blank=True)
 
     history = HistoricalRecords()
 
@@ -119,6 +185,11 @@ class Pregnancy(TenantScopedModel):
     embryo_age_days = models.PositiveSmallIntegerField(
         _("عمر الجنين عند النقل (يوم)"), default=5, validators=[MinValueValidator(2), MaxValueValidator(6)]
     )
+    # the weight before the pregnancy: the weight-gain chart measures from it (docs/plan/15-enhancements.md §3.2)
+    pre_pregnancy_weight_kg = models.DecimalField(
+        _("الوزن قبل الحمل (كجم)"), max_digits=4, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(25), MaxValueValidator(250)],
+    )  # fmt: skip
 
     fetuses = models.PositiveSmallIntegerField(
         _("عدد الأجنة"), default=1, validators=[MinValueValidator(1), MaxValueValidator(5)]
@@ -331,3 +402,128 @@ class MilestoneCheck(TenantScopedModel):
 
     def __str__(self):
         return f"{self.milestone} {self.done_on:%Y-%m-%d}"
+
+
+class ObstetricSettings(TenantScopedModel):
+    """The clinic's gynaecology reminders (Settings → متابعة الحمل)."""
+
+    pap_interval_years = models.PositiveSmallIntegerField(
+        _("المسحة كل (سنين)"), default=3, validators=[MinValueValidator(1), MaxValueValidator(10)]
+    )
+    contraception_remind_days = models.PositiveSmallIntegerField(
+        _("تذكير بتغيير وسيلة منع الحمل قبلها بـ (يوم)"), default=14, validators=[MaxValueValidator(90)]
+    )
+    reminders_enabled = models.BooleanField(_("ابعت التذكيرات دي للمريضات"), default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("إعدادات النسا")
+        verbose_name_plural = _("إعدادات النسا")
+        constraints = [models.UniqueConstraint(fields=["organization"], name="uniq_obstetric_settings")]
+
+    def __str__(self):
+        return f"{self.organization} OB settings"
+
+    @classmethod
+    def for_org(cls, org):
+        return cls.objects.get_or_create(organization=org)[0]
+
+
+class CycleKind(models.TextChoices):
+    NATURAL = "natural", _("طبيعي (متابعة تبويض)")
+    INDUCTION = "induction", _("تنشيط تبويض")
+    IUI = "iui", _("حقن مجهري داخل الرحم (IUI)")
+    IVF = "ivf", _("أطفال أنابيب / حقن مجهري (IVF/ICSI)")
+
+
+class CycleOutcome(models.TextChoices):
+    ONGOING = "", _("شغالة")
+    PREGNANT = "pregnant", _("حمل")
+    NEGATIVE = "negative", _("مفيش حمل")
+    CANCELLED = "cancelled", _("اتلغت")
+
+
+class FertilityCycle(TenantScopedModel):
+    """One treatment cycle of a woman followed for infertility (docs/plan/15-enhancements.md §3.5): the follicle
+    scans, then the trigger / IUI / transfer dates. A pregnancy started from it is dated from those dates."""
+
+    patient = models.ForeignKey("patients.Patient", on_delete=models.PROTECT, related_name="fertility_cycles")
+    doctor = models.ForeignKey("doctors.Doctor", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    kind = models.CharField(_("النوع"), max_length=10, choices=CycleKind.choices, default=CycleKind.INDUCTION)
+    started_on = models.DateField(_("أول يوم في الدورة"))
+    protocol = models.CharField(_("البروتوكول / الأدوية"), max_length=300, blank=True)
+    trigger_on = models.DateField(_("حقنة التفجير"), null=True, blank=True)
+    iui_on = models.DateField(_("يوم الحقن (IUI)"), null=True, blank=True)
+    retrieval_on = models.DateField(_("سحب البويضات"), null=True, blank=True)
+    transfer_on = models.DateField(_("نقل الأجنة"), null=True, blank=True)
+    embryo_age_days = models.PositiveSmallIntegerField(
+        _("عمر الأجنة عند النقل (يوم)"), default=5, validators=[MinValueValidator(2), MaxValueValidator(6)]
+    )
+    embryos_transferred = models.PositiveSmallIntegerField(
+        _("عدد الأجنة المنقولة"), null=True, blank=True, validators=[MaxValueValidator(5)]
+    )
+    outcome = models.CharField(_("النتيجة"), max_length=10, choices=CycleOutcome.choices, blank=True, default="")
+    closed_on = models.DateField(null=True, blank=True)
+    pregnancy = models.OneToOneField(
+        Pregnancy, null=True, blank=True, on_delete=models.PROTECT, related_name="fertility_cycle"
+    )
+    notes = models.TextField(_("ملاحظات"), blank=True)
+    created_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("دورة علاج تأخر الإنجاب")
+        verbose_name_plural = _("دورات علاج تأخر الإنجاب")
+        ordering = ["-started_on", "-id"]
+        constraints = [
+            # one open cycle per woman
+            models.UniqueConstraint(fields=["patient"], condition=Q(outcome=""), name="uniq_open_cycle_per_patient"),
+        ]
+
+    def __str__(self):
+        return f"{self.patient}: {self.get_kind_display()} {self.started_on:%Y-%m-%d}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.outcome == CycleOutcome.ONGOING
+
+    def cycle_day(self, day) -> int:
+        """Day 1 = the first day of the period."""
+        return (day - self.started_on).days + 1
+
+
+class FollicleScan(TenantScopedModel):
+    """One folliculometry scan: the follicles of each ovary in millimetres and the endometrium."""
+
+    cycle = models.ForeignKey(FertilityCycle, on_delete=models.PROTECT, related_name="scans")
+    scanned_on = models.DateField(_("التاريخ"))
+    right_mm = models.JSONField(_("المبيض اليمين (مم)"), default=list, blank=True)
+    left_mm = models.JSONField(_("المبيض الشمال (مم)"), default=list, blank=True)
+    endometrium_mm = models.DecimalField(
+        _("بطانة الرحم (مم)"), max_digits=3, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(30)],
+    )  # fmt: skip
+    notes = models.CharField(_("ملاحظات"), max_length=200, blank=True)
+    is_removed = models.BooleanField(default=False)  # entered by mistake: hidden, never deleted
+    recorded_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("متابعة بويضات")
+        verbose_name_plural = _("متابعات البويضات")
+        ordering = ["scanned_on", "id"]
+
+    def __str__(self):
+        return f"{self.cycle_id} {self.scanned_on:%Y-%m-%d}"
+
+    @property
+    def day(self) -> int:
+        return self.cycle.cycle_day(self.scanned_on)
+
+    @property
+    def leading_mm(self):
+        sizes = [*self.right_mm, *self.left_mm]
+        return max(sizes) if sizes else None

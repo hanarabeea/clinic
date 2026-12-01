@@ -2,7 +2,18 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from . import calc
-from .models import BabySex, EddMethod, Milestone, ObstetricProfile, Outcome, RiskLevel
+from .models import (
+    BabySex,
+    CycleKind,
+    CycleOutcome,
+    EddMethod,
+    FertilityCycle,
+    Milestone,
+    ObstetricProfile,
+    ObstetricSettings,
+    Outcome,
+    RiskLevel,
+)
 from .services import Dating
 
 DATE = forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
@@ -42,6 +53,9 @@ class DetailsForm(forms.Form):
     fetuses = forms.IntegerField(label=_("عدد الأجنة"), min_value=1, max_value=5)
     risk_level = forms.ChoiceField(label=_("الخطورة"), choices=RiskLevel.choices)
     risk_notes = forms.CharField(label=_("سبب الخطورة"), required=False, max_length=300)
+    pre_pregnancy_weight_kg = forms.DecimalField(
+        label=_("الوزن قبل الحمل (كجم)"), required=False, min_value=25, max_value=250, max_digits=4, decimal_places=1
+    )
     notes = forms.CharField(label=_("ملاحظات"), required=False, widget=forms.Textarea(attrs={"rows": 2}))
 
 
@@ -69,6 +83,9 @@ class OutcomeForm(forms.Form):
         }
 
 
+DATE_FIELDS = ("last_period", "contraception_started", "contraception_until", "last_pap_on", "screening_due_on")
+
+
 class ProfileForm(forms.ModelForm):
     cycle_regular = forms.TypedChoiceField(
         label=_("انتظام الدورة"),
@@ -80,8 +97,20 @@ class ProfileForm(forms.ModelForm):
 
     class Meta:
         model = ObstetricProfile
-        fields = ["blood_group", "husband_blood_group", "cycle_days", "cycle_regular", "contraception", "notes"]
-        widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
+        fields = [
+            "blood_group", "husband_blood_group", "cycle_days", "cycle_regular", "notes",
+            "last_period", "period_days", "flow", "period_pain", "menopause_year",
+            "contraception_method", "contraception", "contraception_started", "contraception_until",
+            "last_pap_on", "last_pap_result", "hpv_result", "screening_due_on",
+        ]  # fmt: skip
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 2}),
+            **dict.fromkeys(DATE_FIELDS, DATE),
+        }
+        help_texts = {
+            "contraception_until": _("بيتحسب لوحده من نوع الوسيلة وتاريخها، وتقدر تغيّره."),
+            "screening_due_on": _("بيتحسب لوحده من آخر مسحة، وتقدر تغيّره."),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -113,3 +142,51 @@ class MilestoneForm(forms.ModelForm):
 
     def validate_unique(self):
         pass  # checked per clinic above (the form has no organization field)
+
+
+class CycleStartForm(forms.Form):
+    kind = forms.ChoiceField(label=_("النوع"), choices=CycleKind.choices, initial=CycleKind.INDUCTION)
+    started_on = forms.DateField(label=_("أول يوم في الدورة"), widget=DATE)
+    protocol = forms.CharField(label=_("البروتوكول / الأدوية"), required=False, max_length=300)
+
+
+class CycleForm(forms.ModelForm):
+    class Meta:
+        model = FertilityCycle
+        fields = [
+            "kind", "protocol", "trigger_on", "iui_on", "retrieval_on", "transfer_on", "embryo_age_days",
+            "embryos_transferred", "notes",
+        ]  # fmt: skip
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 2}),
+            **{name: DATE for name in ("trigger_on", "iui_on", "retrieval_on", "transfer_on")},
+        }
+
+
+class ScanForm(forms.Form):
+    scanned_on = forms.DateField(label=_("التاريخ"), widget=DATE)
+    right = forms.CharField(
+        label=_("المبيض اليمين (مم)"), required=False, max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "18 16 12", "dir": "ltr", "inputmode": "decimal"}),
+    )  # fmt: skip
+    left = forms.CharField(
+        label=_("المبيض الشمال (مم)"), required=False, max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "14 10", "dir": "ltr", "inputmode": "decimal"}),
+    )  # fmt: skip
+    endometrium = forms.CharField(
+        label=_("بطانة الرحم (مم)"), required=False, max_length=10,
+        widget=forms.TextInput(attrs={"dir": "ltr", "inputmode": "decimal"}),
+    )  # fmt: skip
+    notes = forms.CharField(label=_("ملاحظات"), required=False, max_length=200)
+
+
+class CycleCloseForm(forms.Form):
+    outcome = forms.ChoiceField(
+        label=_("النتيجة"), choices=[(k, v) for k, v in CycleOutcome.choices if k != CycleOutcome.PREGNANT and k]
+    )
+
+
+class ObstetricSettingsForm(forms.ModelForm):
+    class Meta:
+        model = ObstetricSettings
+        fields = ["pap_interval_years", "contraception_remind_days", "reminders_enabled"]

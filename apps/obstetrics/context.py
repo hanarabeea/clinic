@@ -6,8 +6,24 @@ from django.utils import timezone
 from apps.accounts.permissions import has_perm
 from apps.core.timeutils import CAIRO
 
-from . import services
+from . import growth, services
 from .models import AntenatalVisit, ObstetricProfile
+
+
+def growth_ctx(visit) -> dict:
+    """The line under the scan values: the estimated weight's percentile for the day (Hadlock), the age each
+    measurement fits and the fundal height against the weeks."""
+    sheet = services.antenatal_for(visit)
+    if sheet is None:
+        return {"visit": visit, "an_growth": None}
+    g = growth.growth(sheet)
+    off = growth.fundal_off(sheet.ga_days, sheet.fundal_height_cm)
+    return {
+        "visit": visit,
+        "an_growth": g if (g.efw_g or g.measurements) else None,
+        "an_fundal_off": off,
+        "an_fundal_cm": abs(off),
+    }
 
 
 def overview(patient, on=None) -> dict:
@@ -80,6 +96,7 @@ def antenatal_ctx(request, visit) -> dict:
         "an_scan_notes": value("ultrasound_notes"),
         "an_next_days": ga.next_visit_weeks * 7,
         "an_next_weeks": ga.next_visit_weeks,
+        **{k: v for k, v in growth_ctx(visit).items() if k != "visit"},
     }
 
 

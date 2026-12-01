@@ -142,6 +142,22 @@ DEFAULT_TEMPLATES = [
         "email_subject": "متابعة بعد الولادة",
         "obgyn": True,
     },
+    {
+        "event": Event.CONTRACEPTION_DUE,
+        "name_ar": "ميعاد تغيير وسيلة منع الحمل",
+        "body": (
+            "{first_name}، ميعاد تغيير {method_name} يوم {due_date}.\nللحجز أو الاستفسار: {clinic_phone}\n{clinic_name}"
+        ),
+        "email_subject": "ميعاد تغيير وسيلة منع الحمل",
+        "obgyn": True,
+    },
+    {
+        "event": Event.SCREENING_DUE,
+        "name_ar": "ميعاد مسحة عنق الرحم",
+        "body": ("{first_name}، جه ميعاد مسحة عنق الرحم الدورية للاطمئنان.\nللحجز: {clinic_phone}\n{clinic_name}"),
+        "email_subject": "ميعاد مسحة عنق الرحم",
+        "obgyn": True,
+    },
 ]
 
 
@@ -158,5 +174,5 @@ def templates_for(org) -> list[dict]:
 # Events added after a clinic was set up: `add_missing` gives it their default template (and only theirs).
 LATER_EVENTS = (
     Event.OPERATION_BOOKED, Event.OPERATION_REMINDER, Event.OPERATION_CHANGED, Event.MILESTONE_DUE, Event.POSTPARTUM,
-    Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED,
+    Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED, Event.CONTRACEPTION_DUE, Event.SCREENING_DUE,
 )  # fmt: skip

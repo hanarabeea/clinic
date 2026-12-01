@@ -177,7 +177,7 @@ def set_dating(pregnancy, dating: Dating, *, on=None) -> Pregnancy:
 
 
 @transaction.atomic
-def update_details(pregnancy, *, fetuses, risk_level, risk_notes, notes) -> Pregnancy:
+def update_details(pregnancy, *, fetuses, risk_level, risk_notes, notes, pre_pregnancy_weight_kg=None) -> Pregnancy:
     pregnancy = Pregnancy.objects.select_for_update().get(pk=pregnancy.pk)
     if not 1 <= fetuses <= 5:
         raise ObstetricError(_("عدد الأجنة مش منطقي."))
@@ -185,6 +185,7 @@ def update_details(pregnancy, *, fetuses, risk_level, risk_notes, notes) -> Preg
         raise ObstetricError(_("مستوى الخطورة مش معروف."))
     pregnancy.fetuses, pregnancy.risk_level = fetuses, risk_level
     pregnancy.risk_notes, pregnancy.notes = risk_notes.strip()[:300], notes.strip()
+    pregnancy.pre_pregnancy_weight_kg = pre_pregnancy_weight_kg
     pregnancy.save()
     return pregnancy
 
@@ -350,6 +351,19 @@ def risk_flags(patient, pregnancy, profile, counts: Gpal, on: date) -> list[str]
             flags.append(_("السن %(n)s") % {"n": age})
         elif age < 18:
             flags.append(_("السن %(n)s") % {"n": age})
+    # what the latest recordings say (docs/plan/15-enhancements.md §3.1, §3.2)
+    from . import curves, growth
+
+    sheets = curves.sheets_of(pregnancy)
+    flags += curves.pe_flags(pregnancy, sheets=sheets)
+    measured = [(s, growth.growth(s)) for s in sheets]
+    measured = [(s, g) for s, g in measured if g.percentile is not None]
+    if measured:
+        _sheet, last = measured[-1]
+        if last.flag == "small":
+            flags.append(_("وزن الجنين أقل من 10%% (P%(p)s)") % {"p": last.percentile})
+        elif last.flag == "large":
+            flags.append(_("وزن الجنين أكبر من 90%% (P%(p)s)") % {"p": last.percentile})
     return flags
 
 

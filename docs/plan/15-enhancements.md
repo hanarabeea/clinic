@@ -148,6 +148,25 @@ results so the doctor sees it before adding.
 - A pregnancy milestone made of tests shows their values and is done when all have come back.
 - Reception 403 on the doctor's results screens, another clinic 404; quality gates green; `tests/test_results.py`.
 
+### Phase 25: Definition of Done
+
+- The antenatal sheet shows the estimated weight's percentile (Hadlock 1991; from the four measurements by Hadlock
+  1985 when the machine's weight is not written) as soon as a value is typed, flags below the 10th / above the 90th,
+  and gives the age each measurement fits (Hadlock 1984), flagged beyond two weeks (three after 30 weeks).
+- The pregnancy file draws the baby's weight against the 10th-90th band, the mother's weight gain against the IOM 2009
+  range for her BMI before the pregnancy, her blood pressure with the 140 / 90 lines and the fundal height against
+  the weeks ±3 cm; readings outside are red and say so on hover; a table gives the same numbers.
+- Blood pressure ≥ 140/90 or protein in the urine after 20 weeks, and a weight below the 10th / above the 90th
+  percentile, appear among the pregnancy's risk flags.
+- The gynaecology file holds menstrual history, contraception with the date it must be changed (filled in from the
+  method, editable) and cervical screening with its recall date (from the clinic's interval); the patient gets one
+  message before each date (outbox, once per date, OB/GYN clinics only, switchable in Settings).
+- An infertility cycle holds its follicle scans (sizes per ovary, endometrium) as a table and two charts, and its
+  trigger / IUI / transfer dates; a pregnancy it gave is started from it, dated by the transfer (IVF) or the
+  conception day (IUI, else the day after the trigger).
+- Reception 403 and another clinic 404 on every new URL; merge moves the cycles; quality gates green;
+  `tests/test_phase25.py`.
+
 ## Open questions for the owner
 
 1. Which clinics / centers will use it first: only this OB/GYN center, or general clinics too? (Changes the weight of
@@ -155,7 +174,10 @@ results so the doctor sees it before adding.
 2. Is sending patient data (audio, text) to a cloud AI acceptable, or must everything stay on the clinic's machine?
    (Decides 2.7 / 2.8.)
 3. Does the center want patients to book and pay online (4.1, 4.5), or keep all booking through reception?
-4. Reference for fetal growth: Hadlock or INTERGROWTH-21st? (Default proposal: INTERGROWTH-21st, a setting.)
+4. Reference for fetal growth: Hadlock or INTERGROWTH-21st? (Default proposal was INTERGROWTH-21st, a setting.)
+   **Phase 25 uses Hadlock only**: its formulas are published and can be checked by hand; INTERGROWTH-21st's fetal
+   standards are not a closed formula and could not be verified here. Adding it later means a table of its centiles
+   and a setting; the screens already say "Hadlock" next to every percentile.
 
 ## Sources used
 

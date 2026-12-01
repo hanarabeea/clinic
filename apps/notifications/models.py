@@ -119,6 +119,8 @@ class Event(models.TextChoices):
     POSTPARTUM = "postpartum", _("متابعة بعد الولادة")
     WAITLIST_OFFER = "waitlist_offer", _("ميعاد فضي (قايمة الانتظار)")
     REPLY_CONFIRMED = "reply_confirmed", _("رد: الميعاد اتأكد")
+    CONTRACEPTION_DUE = "contraception_due", _("ميعاد تغيير وسيلة منع الحمل")
+    SCREENING_DUE = "screening_due", _("ميعاد مسحة عنق الرحم")
     TEST = "test", _("تجربة")
 
 

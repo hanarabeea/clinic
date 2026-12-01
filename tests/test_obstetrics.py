@@ -660,7 +660,7 @@ def test_a_general_clinic_gets_no_pregnancy_templates(org_a):
     assert not {Event.MILESTONE_DUE, Event.POSTPARTUM} & events
     OrganizationSettings.objects.filter(organization=org_a).update(specialty="obgyn")
     org_a.settings.refresh_from_db()
-    assert seed_org_notifications(org_a) == 2  # switched to OB/GYN later: the two are added, nothing else is touched
+    assert seed_org_notifications(org_a) == 4  # switched to OB/GYN later: its four are added, nothing else touched
 
 
 @freeze_time(NOW)

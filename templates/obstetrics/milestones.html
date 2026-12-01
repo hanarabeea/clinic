@@ -27,4 +27,17 @@ over each pregnancy (done, due now, overdue), and the patient is reminded when a
     </tbody>
   </table>
 </div>
+
+{# the gynaecology reminders (plan 15 §3.4) #}
+<form method="post" action="{% url 'obstetrics:gyn_settings' %}" class="card mt-6 max-w-3xl space-y-3 p-4">
+  {% csrf_token %}
+  <h2 class="section-title">{% translate "تذكيرات النسا" %}</h2>
+  <p class="text-sm text-stone-600">{% translate "المريضة بتوصلها رسالة قبل ميعاد تغيير وسيلة منع الحمل (اللولب، الكبسولة، الحقنة)، ورسالة لما ييجي ميعاد مسحة عنق الرحم. الميعادين بيتحسبوا من ملف النسا." %}</p>
+  <div class="grid gap-3 sm:grid-cols-3">
+    {% include "partials/field.html" with field=gyn_form.pap_interval_years %}
+    {% include "partials/field.html" with field=gyn_form.contraception_remind_days %}
+    {% include "partials/field.html" with field=gyn_form.reminders_enabled %}
+  </div>
+  <button class="btn-secondary">{% translate "حفظ" %}</button>
+</form>
 {% endblock %}
