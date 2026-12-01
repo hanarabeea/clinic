@@ -7,7 +7,7 @@ from django.utils.translation import gettext as _
 from apps.core.phones import to_e164
 from apps.core.timeutils import CAIRO
 
-from .models import Patient, PatientSequence
+from .models import Allergy, ChronicCondition, Patient, PatientSequence
 
 
 class MergeError(Exception):
@@ -113,8 +113,9 @@ def merge_patients(primary: Patient, duplicate: Patient, *, by=None) -> Patient:
     if staying.count() > 1:
         raise MergeError(_("الملفين مسجلين إقامة دلوقتي. سجّل خروج واحد منهم الأول."))
 
-    duplicate.allergies.update(patient=primary)
-    duplicate.chronic_conditions.update(patient=primary)
+    # every row moves, the hidden ones too (they are part of the record)
+    Allergy.all_objects.filter(patient=duplicate).update(patient=primary)
+    ChronicCondition.all_objects.filter(patient=duplicate).update(patient=primary)
     # one open waiting-list request per doctor: the kept file's own stays, the duplicate's is closed
     open_wl = ("waiting", "offered")
     WaitlistEntry = apps.get_model("scheduling", "WaitlistEntry")

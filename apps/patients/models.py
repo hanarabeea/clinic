@@ -138,7 +138,34 @@ class AllergySeverity(models.TextChoices):
     SEVERE = "severe", _("شديدة")
 
 
-class Allergy(TenantScopedModel):
+class ShownManager(models.Manager.from_queryset(OrgQuerySet)):
+    """Medical records are never deleted: a row entered by mistake is `is_removed` and every reader skips it
+    (`patient.allergies`, prefetches and the prescription safety check go through this default manager).
+    `all_objects` still sees them (merging, admin, history)."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_removed=False)
+
+
+class RemovableRecord(TenantScopedModel):
+    is_removed = models.BooleanField(default=False)
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    objects = ShownManager()
+    all_objects = OrgQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+
+    def remove(self, by=None):
+        self.is_removed, self.removed_at, self.removed_by = True, timezone.now(), by
+        self.save(update_fields=["is_removed", "removed_at", "removed_by", "updated_at"])
+
+
+class Allergy(RemovableRecord):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="allergies")
     name = models.CharField(_("الحساسية"), max_length=150)
     severity = models.CharField(
@@ -146,6 +173,8 @@ class Allergy(TenantScopedModel):
     )
     notes = models.CharField(_("ملاحظات"), max_length=300, blank=True)
     recorded_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = _("حساسية")
@@ -155,11 +184,13 @@ class Allergy(TenantScopedModel):
         return self.name
 
 
-class ChronicCondition(TenantScopedModel):
+class ChronicCondition(RemovableRecord):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="chronic_conditions")
     name = models.CharField(_("المرض المزمن"), max_length=150)
     notes = models.CharField(_("ملاحظات"), max_length=300, blank=True)
     recorded_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    history = HistoricalRecords()
 
     class Meta:
         verbose_name = _("مرض مزمن")

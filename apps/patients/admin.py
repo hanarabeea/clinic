@@ -20,14 +20,20 @@ class PatientAdmin(admin.ModelAdmin):
 
 @admin.register(Allergy)
 class AllergyAdmin(admin.ModelAdmin):
-    list_display = ("patient", "name", "severity")
-    list_filter = ("organization", "severity")
+    list_display = ("patient", "name", "severity", "is_removed")
+    list_filter = ("organization", "severity", "is_removed")
+
+    def get_queryset(self, request):
+        return Allergy.all_objects.all()  # the hidden ones too
 
 
 @admin.register(ChronicCondition)
 class ChronicConditionAdmin(admin.ModelAdmin):
-    list_display = ("patient", "name")
-    list_filter = ("organization",)
+    list_display = ("patient", "name", "is_removed")
+    list_filter = ("organization", "is_removed")
+
+    def get_queryset(self, request):
+        return ChronicCondition.all_objects.all()  # the hidden ones too
 
 
 @admin.register(PatientFieldDefinition)

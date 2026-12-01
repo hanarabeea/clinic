@@ -169,3 +169,30 @@ def test_cross_tenant_patient_isolation(client, world, org_b, make_member):
     client.force_login(make_member(org_b, "owner"))
     assert client.get(reverse("patients:detail", args=[patient.pk])).status_code == 404
     assert client.get(reverse("patients:edit", args=[patient.pk])).status_code == 404
+
+
+def test_removing_an_allergy_or_condition_hides_it_and_keeps_the_record(client, world):
+    """Medical records are never deleted (CLAUDE.md): "شيل" hides the row everywhere it is read (the banner, the
+    prescription safety check), keeps it with who / when, and a merge still moves it."""
+    from apps.patients.models import Allergy
+
+    patient = _patient(world["org"], "محمد أحمد", "+201001234567", gender=Gender.MALE)
+    allergy = Allergy.objects.create(organization=world["org"], patient=patient, name="فول سوداني")
+    condition = ChronicCondition.objects.create(organization=world["org"], patient=patient, name="نقرس")
+    client.force_login(world["doctor_user"])
+    client.post(reverse("patients:allergy_delete", args=[patient.pk, allergy.pk]))
+    client.post(reverse("patients:condition_delete", args=[patient.pk, condition.pk]))
+
+    kept = Allergy.all_objects.get(pk=allergy.pk)
+    assert kept.is_removed and kept.removed_by == world["doctor_user"] and kept.removed_at
+    assert ChronicCondition.all_objects.get(pk=condition.pk).is_removed
+    assert not patient.allergies.exists() and not patient.chronic_conditions.exists()
+    assert kept.history.count() == 2  # created, then removed
+    html = client.get(reverse("patients:detail", args=[patient.pk])).content.decode()
+    assert "فول سوداني" not in html and "نقرس" not in html
+    # removing it again (a second click) finds nothing
+    assert client.post(reverse("patients:allergy_delete", args=[patient.pk, allergy.pk])).status_code == 404
+
+    twin = _patient(world["org"], "محمد أحمد", "+201001234567", gender=Gender.MALE)
+    services.merge_patients(twin, patient)
+    assert Allergy.all_objects.get(pk=allergy.pk).patient == twin

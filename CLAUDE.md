@@ -1075,8 +1075,11 @@ gotchas and conventions introduced in that phase.
 - **Emergency alert** on the desk sits at the bottom (above the visit page's action bar, `--action-bar-h`), never over
   the patient header. **"جنب بعض"** on the visit page (≥ 1280 px): the visit and the prescription side by side,
   remembered per computer (`localStorage visit-split`); the tabs stay the default.
-- Not done here (found during the review, small): allergies and chronic conditions are still hard-deleted by their
-  "مسح" buttons (`patients.views.allergy_delete` / `condition_delete`), against "medical records are never deleted".
+- Allergies and chronic conditions are never deleted (fixed after phase 26): `patients.models.RemovableRecord`
+  (`is_removed`, `removed_at`, `removed_by`, `.remove(by=)`) with a **default manager that hides removed rows**
+  (`ShownManager`), so every reader (`patient.allergies`, prefetches, the prescription safety check, banners, PDFs)
+  skips them with no change; `all_objects` sees them (merge moves them all, admin lists them). Both have history now.
+  The "شيل" buttons still post to `allergy_delete` / `condition_delete`, which now hide and audit.
 
 ## Replies, inbox and waiting list notes (Phase 22, 2026-11-23)
 - Plan 15 §1.1, §1.2, §1.3, §1.6. **Replies** (`notifications/replies.py`): every new `InboundMessage` (only when the

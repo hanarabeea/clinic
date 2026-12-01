@@ -8,7 +8,7 @@
       {% if can.patient_edit_basic %}
       <button type="button" class="text-xs font-semibold text-red-700 hover:underline"
               hx-post="{% url 'patients:allergy_delete' patient.pk a.pk %}" hx-target="#allergies" hx-swap="innerHTML"
-              hx-confirm="{% translate 'تمسح الحساسية دي؟' %}">{% translate "مسح" %}</button>
+              hx-confirm="{% translate 'تشيل الحساسية دي من الملف؟ هتفضل في السجل.' %}">{% translate "شيل" %}</button>
       {% endif %}
     </li>
     {% empty %}

@@ -146,9 +146,11 @@ def allergy_add(request, pk):
 @require_perm("patient.edit_basic")
 def allergy_delete(request, pk, allergy_pk):
     patient = _patient(request, pk)
-    get_object_or_404(
+    allergy = get_object_or_404(
         Allergy.objects.filter(organization=request.organization), pk=allergy_pk, patient=patient
-    ).delete()
+    )
+    allergy.remove(by=request.user)  # hidden, never deleted (medical record)
+    audit.log("patient.allergy_removed", request=request, target=patient, summary=allergy.name)
     return render(
         request, "patients/partials/allergies.html", {"patient": patient, "allergies": patient.allergies.all()}
     )
@@ -175,9 +177,11 @@ def condition_add(request, pk):
 @require_perm("patient.edit_medical")
 def condition_delete(request, pk, condition_pk):
     patient = _patient(request, pk)
-    get_object_or_404(
+    condition = get_object_or_404(
         ChronicCondition.objects.filter(organization=request.organization), pk=condition_pk, patient=patient
-    ).delete()
+    )
+    condition.remove(by=request.user)  # hidden, never deleted (medical record)
+    audit.log("patient.condition_removed", request=request, target=patient, summary=condition.name)
     return render(
         request,
         "patients/partials/conditions.html",
