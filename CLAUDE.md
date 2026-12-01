@@ -1272,3 +1272,24 @@ gotchas and conventions introduced in that phase.
   but can't be ticked. `RecallCampaign` + `RecallRecipient` keep who got what.
 - `MERGE_MOVES` gained `online.PatientLink`, `online.BotSession`, `recalls.RecallRecipient`.
 - Tests: `tests/test_phase26.py`. Not built: online payment (4.5), the official WhatsApp Cloud API (4.6).
+
+## Pre-visit summary, waiting times, owner digest notes (Phase 27, 2026-12-01)
+- Plan 15 §2.7 (rule-based only, no AI), §5.5, §5.6: the three items of the plan's "later" list that need no outside
+  decision.
+- `clinical.workspace.since_last(visit, baseline)` → `Since(icon, text, tone)`: new allergies (red), emergencies,
+  operations done, abnormal results (by name), missed bookings, visits with another doctor, current medicines started /
+  stopped, the last unhandled message she sent. Measured from her **last visit with this doctor**
+  (`previous_visit(visit, same_doctor=True)`), falling back to the last visit of any doctor; nothing on a first
+  visit. Shown as the "من آخر زيارة" strip above the snapshot (`#since-last`). Only recorded facts, never inferred.
+- `dashboard.services.waiting_times(org, start, end)` → (total, per doctor, per hour of arrival) `Times`: waiting =
+  arrived → called, consultation = called → completed, late = booked time → arrived (slot bookings only, early arrivals
+  not counted), average / median / 90th percentile in minutes, finished visits only. Screen: reports tab
+  "أوقات الانتظار" (`dashboard:report_waiting`, report.finance).
+- `dashboard/digest.py`: `build(org, day)` (visits, new patients, no-shows, money collected by method, average wait,
+  emergencies / operations, and what waits: cash differences, abnormal results not reviewed, unhandled patient
+  messages, cheques we owe within a week, a bank short for its cheques) **numbers only, no patient names**;
+  `send_due()` = scheduler job `owner_digest` (every 15 min): once per clinic per day after
+  `NotificationSettings.digest_hour`, WhatsApp to `digest_whatsapp` and e-mail to the owners
+  (`digest_email`), event SYSTEM, dedupe key `digest:<org>:<yyyymmdd>:<channel>:<to>`. Off by default; Settings →
+  الرسايل → "ملخص الليل لصاحب العيادة".
+- Tests: `tests/test_phase27.py`.

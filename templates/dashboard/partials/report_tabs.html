@@ -5,4 +5,5 @@
   <a href="{% url 'invoicing:report_operations' %}" class="tab {% if tab == 'operations' %}is-active{% endif %}">{% translate "ربحية العمليات" %}</a>
   <a href="{% url 'invoicing:report_receivables' %}" class="tab {% if tab == 'receivables' %}is-active{% endif %}">{% translate "مديونيات المرضى" %}</a>
   <a href="{% url 'invoicing:report_cash' %}" class="tab {% if tab == 'cash' %}is-active{% endif %}">{% translate "حركة النقدية" %}</a>
+  <a href="{% url 'dashboard:report_waiting' %}" class="tab {% if tab == 'waiting' %}is-active{% endif %}">{% translate "أوقات الانتظار" %}</a>
 </nav>

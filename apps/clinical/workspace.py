@@ -30,15 +30,13 @@ PHRASE_FIELDS = tuple(DEFAULT_PHRASES)
 _SEGMENTS = re.compile(r"[،,\n.؛;]+")
 
 
-def previous_visit(visit):
-    """The patient's last finished visit before this one (any doctor in the clinic), or None."""
-    return (
-        Visit.objects.filter(patient=visit.patient, status=VisitStatus.FINISHED, created_at__lt=visit.created_at)
-        .exclude(pk=visit.pk)
-        .select_related("vitals")
-        .order_by("-finished_at", "-created_at")
-        .first()
-    )
+def previous_visit(visit, same_doctor=False):
+    """The patient's last finished visit before this one (any doctor in the clinic, or this visit's doctor), or
+    None."""
+    qs = Visit.objects.filter(patient=visit.patient, status=VisitStatus.FINISHED, created_at__lt=visit.created_at)
+    if same_doctor:
+        qs = qs.filter(doctor_id=visit.doctor_id)
+    return qs.exclude(pk=visit.pk).select_related("vitals").order_by("-finished_at", "-created_at").first()
 
 
 def vitals_of(visit):
@@ -141,6 +139,8 @@ def snapshot(visit):
         "latest_is_today": latest is not None and latest.visit_id == visit.pk,
         "changes": changes_since(visit, prev),
         "followup_due": followup_due(prev),
+        # measured from her last visit with this doctor: a visit with another doctor in between is news
+        "since": since_last(visit, previous_visit(visit, same_doctor=True) or prev),
     }
 
 
@@ -196,3 +196,86 @@ def reuse(visit, source, fields, *, by):
                 rx_services.repeat_from(draft, rx)
                 done.append("prescription")
     return done
+
+
+# --- what happened since the last visit (plan 15 §2.7, rule-based: only recorded facts) ----------------------------
+
+
+@dataclass
+class Since:
+    icon: str
+    text: str
+    tone: str = "info"  # danger / warn / info
+
+
+def _d(dt) -> str:
+    from apps.notifications.templating import fmt_date
+
+    return fmt_date(timezone.localtime(dt, CAIRO).date())
+
+
+def since_last(visit, prev) -> list[Since]:
+    """Events between the previous visit and this one, read before the doctor starts: missed bookings, an emergency,
+    an operation, a visit with another doctor, new allergies, current medicines started or stopped, abnormal results,
+    a message she sent. Nothing when this is her first visit."""
+    from apps.center.models import EmergencyCase
+    from apps.notifications.models import InboundMessage
+    from apps.patients.models import Allergy, CurrentMedication
+    from apps.results.models import LabResult
+    from apps.scheduling.models import Appointment, AppointmentStatus
+    from apps.theatre.models import Operation, OperationStatus
+
+    if prev is None or prev.finished_at is None:
+        return []
+    patient, since = visit.patient, prev.finished_at
+    until = visit.started_at or visit.created_at or timezone.now()
+    out: list[Since] = []
+
+    allergies = list(Allergy.objects.filter(patient=patient, created_at__gt=since).values_list("name", flat=True))
+    if allergies:
+        out.append(Since("warning", _("حساسية جديدة: %(n)s") % {"n": "، ".join(allergies)}, "danger"))
+    for case in EmergencyCase.objects.filter(patient=patient, arrived_at__gt=since, arrived_at__lt=until):
+        out.append(Since("siren", _("جت طوارئ %(d)s: %(r)s") % {"d": _d(case.arrived_at),
+                                                               "r": case.reason_text or case.get_reason_display()},
+                         "danger"))  # fmt: skip
+    for op in Operation.objects.filter(
+        patient=patient, planned_start__gt=since, planned_start__lt=until,
+        status__in=(OperationStatus.RECOVERY, OperationStatus.DONE),
+    ):  # fmt: skip
+        out.append(Since("first-aid-kit", _("عملية %(n)s %(d)s") % {"n": op.procedure_name, "d": _d(op.planned_start)},
+                         "warn"))  # fmt: skip
+    abnormal = LabResult.objects.filter(patient=patient, created_at__gt=since, is_removed=False).exclude(flag="")
+    names = list(dict.fromkeys(abnormal.values_list("name", flat=True)))
+    if names:
+        out.append(Since("flask", _("نتايج برة الطبيعي: %(n)s") % {"n": "، ".join(names[:5])}, "warn"))
+    missed = Appointment.objects.filter(
+        patient=patient, status=AppointmentStatus.NO_SHOW, start_at__gt=since, start_at__lt=until
+    ).count()
+    if missed:
+        out.append(Since("calendar-blank", _("غابت عن %(n)s ميعاد") % {"n": missed}, "warn"))
+    other = (
+        Visit.objects.filter(patient=patient, status=VisitStatus.FINISHED, finished_at__gt=since, finished_at__lt=until)
+        .exclude(pk=visit.pk)
+        .exclude(doctor_id=visit.doctor_id)
+        .select_related("doctor")
+    )
+    for v in other:
+        text = _("كشف عند %(doc)s %(d)s") % {"doc": v.doctor, "d": _d(v.finished_at)}
+        if v.diagnosis:
+            text += f": {v.diagnosis[:60]}"
+        out.append(Since("stethoscope", text))
+    meds = CurrentMedication.objects.filter(patient=patient)
+    started = list(meds.filter(created_at__gt=since, stopped_on__isnull=True).values_list("name", flat=True))
+    if started:
+        out.append(Since("pill", _("دوا مستمر جديد: %(n)s") % {"n": "، ".join(started)}))
+    stopped = list(meds.filter(stopped_on__gt=timezone.localtime(since, CAIRO).date()).values_list("name", flat=True))
+    if stopped:
+        out.append(Since("pill", _("وقفت: %(n)s") % {"n": "، ".join(stopped)}))
+    message = (
+        InboundMessage.objects.filter(patient=patient, received_at__gt=since, action="")
+        .order_by("-received_at")
+        .first()
+    )
+    if message and message.body.strip():
+        out.append(Since("chat-circle-text", _("بعتت للعيادة: %(t)s") % {"t": message.body.strip()[:80]}))
+    return out

@@ -86,6 +86,14 @@ class NotificationSettings(TenantScopedModel):
     risk_extra_reminder_hours = models.PositiveSmallIntegerField(
         _("تذكير زيادة للي بيغيب قبلها بكام ساعة"), default=3, help_text=_("0 = مفيش تذكير زيادة.")
     )
+    # the owner's nightly summary (plan 15 §5.5): numbers only, never a patient's name
+    digest_enabled = models.BooleanField(
+        _("ملخص اليوم لصاحب العيادة كل ليلة"), default=False,
+        help_text=_("زيارات، غياب، إيراد، فروق خزينة، نتايج مستنية، شيكات مستحقة. أرقام بس، من غير أسماء مرضى."),
+    )  # fmt: skip
+    digest_hour = models.PositiveSmallIntegerField(_("الساعة (0-23)"), default=22)
+    digest_whatsapp = models.CharField(_("رقم واتساب للملخص"), max_length=20, blank=True)
+    digest_email = models.BooleanField(_("وكمان على إيميل أصحاب العيادة"), default=True)
 
     history = HistoricalRecords()
 

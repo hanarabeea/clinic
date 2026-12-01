@@ -1,6 +1,15 @@
 {% load i18n %}
 {% comment %}Patient snapshot: last visit, last prescription, latest readings and what changed — readable in ~5 s.
 Only recorded values are shown; a missing value simply leaves its item out.{% endcomment %}
+{% if since %}
+{# what happened between the last visit and this one (plan 15 §2.7): read before starting, only recorded facts #}
+<section id="since-last" class="ws-panel mb-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 text-sm" aria-label="{% translate 'من آخر زيارة' %}">
+  <span class="ws-label me-1">{% translate "من آخر زيارة" %}</span>
+  {% for s in since %}
+  <span class="badge gap-1 {% if s.tone == 'danger' %}bg-red-50 font-semibold text-red-800 ring-1 ring-red-200 ring-inset{% elif s.tone == 'warn' %}bg-amber-50 text-amber-900{% else %}bg-stone-100 text-stone-700{% endif %}">{% icon s.icon "size-3.5 shrink-0" %}<bdi dir="auto">{{ s.text }}</bdi></span>
+  {% endfor %}
+</section>
+{% endif %}
 {% if prev or prev_rx or latest_vitals or changes %}
 <section id="snapshot" class="ws-panel mb-4 grid gap-x-6 gap-y-3 py-3 text-sm sm:py-3 lg:grid-cols-[1.2fr_1.4fr_1fr] lg:divide-x lg:divide-x-reverse lg:divide-stone-200 [&>div]:lg:px-4 [&>div:first-child]:lg:ps-0">
   <div class="min-w-0">

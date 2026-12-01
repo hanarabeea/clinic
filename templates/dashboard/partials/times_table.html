@@ -1,0 +1,25 @@
+{% load i18n %}
+<table class="data-table">
+  <thead><tr>
+    <th>{{ first }}</th>
+    <th class="text-end!">{% translate "زيارات" %}</th>
+    <th class="text-end!">{% translate "متوسط الانتظار" %}</th>
+    <th class="text-end!">{% translate "الوسيط" %}</th>
+    <th class="text-end!">{% translate "90%" %}</th>
+    <th class="text-end!">{% translate "متوسط الكشف" %}</th>
+    <th class="text-end!">{% translate "متوسط التأخير" %}</th>
+  </tr></thead>
+  <tbody>
+    {% for t in rows %}
+    <tr>
+      <td class="font-semibold" dir="auto">{{ t.label }}</td>
+      <td class="num text-end">{{ t.visits }}</td>
+      <td class="num text-end">{{ t.wait_avg|floatformat:0|default:"-" }}</td>
+      <td class="num text-end">{{ t.wait_median|floatformat:0|default:"-" }}</td>
+      <td class="num text-end">{{ t.wait_p90|floatformat:0|default:"-" }}</td>
+      <td class="num text-end">{{ t.consult_avg|floatformat:0|default:"-" }}</td>
+      <td class="num text-end">{{ t.late_avg|floatformat:0|default:"-" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

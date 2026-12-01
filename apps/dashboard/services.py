@@ -121,3 +121,73 @@ def month_bounds(day: date):
     start = day.replace(day=1)
     next_month = (start + timedelta(days=32)).replace(day=1)
     return start, next_month - timedelta(days=1)
+
+
+# --- time per step (plan 15 §5.6) -----------------------------------------------------------------------------
+
+
+@dataclass
+class Times:
+    """Minutes, from the timestamps every visit already has: arrived → called in (waiting), called → finished (with
+    the doctor), and booked time → arrived (late, slot bookings only)."""
+
+    label: str
+    visits: int
+    wait_avg: float | None
+    wait_median: float | None
+    wait_p90: float | None
+    consult_avg: float | None
+    late_avg: float | None
+
+
+def _minutes(a, b):
+    return (b - a).total_seconds() / 60 if a and b and b >= a else None
+
+
+def _times(label, rows) -> Times:
+    from statistics import mean, median, quantiles
+
+    waits = [w for w in (_minutes(r["arrived_at"], r["called_at"]) for r in rows) if w is not None]
+    consults = [c for c in (_minutes(r["called_at"], r["completed_at"]) for r in rows) if c is not None]
+    lates = [
+        late
+        for late in (_minutes(r["start_at"], r["arrived_at"]) for r in rows if r["queue_number"] is None)
+        if late is not None
+    ]
+
+    def p90(values):
+        return quantiles(values, n=10)[-1] if len(values) >= 2 else (values[0] if values else None)
+
+    return Times(
+        label=label,
+        visits=len(rows),
+        wait_avg=mean(waits) if waits else None,
+        wait_median=median(waits) if waits else None,
+        wait_p90=p90(waits),
+        consult_avg=mean(consults) if consults else None,
+        late_avg=mean(lates) if lates else None,
+    )
+
+
+def waiting_times(org, start: date, end: date):
+    """(total, per doctor, per hour of arrival) for the finished visits of the period. Walk-ins and emergencies count
+    in waiting and consultation, never in "late"."""
+    from apps.doctors.models import Doctor
+
+    rows = list(
+        Appointment.objects.filter(
+            organization=org, date__gte=start, date__lte=end, status=AppointmentStatus.COMPLETED,
+            arrived_at__isnull=False,
+        ).values("doctor_id", "start_at", "arrived_at", "called_at", "completed_at", "queue_number")
+    )  # fmt: skip
+    total = _times("", rows)
+    names = {d.pk: str(d) for d in Doctor.objects.filter(organization=org)}
+    by_doctor = []
+    for doctor_id in sorted({r["doctor_id"] for r in rows}, key=lambda d: names.get(d, "")):
+        by_doctor.append(_times(names.get(doctor_id, ""), [r for r in rows if r["doctor_id"] == doctor_id]))
+    by_hour = []
+    for hour in sorted({timezone.localtime(r["arrived_at"], CAIRO).hour for r in rows}):
+        part = [r for r in rows if timezone.localtime(r["arrived_at"], CAIRO).hour == hour]
+        label = f"{hour % 12 or 12}:00 {'AM' if hour < 12 else 'PM'}"
+        by_hour.append(_times(label, part))
+    return total, by_doctor, by_hour

@@ -65,3 +65,18 @@ def reports(request):
     if (end - start).days > 366:
         start = end.replace(year=end.year - 1)
     return render(request, "dashboard/reports.html", {"r": services.report(request.organization, start, end)})
+
+
+@require_perm("report.finance")
+def report_waiting(request):
+    """How long patients wait, per doctor and per hour they arrived (plan 15 §5.6)."""
+    first, last = services.month_bounds(services.today())
+    start = _parse(request.GET.get("from"), first)
+    end = _parse(request.GET.get("to"), last)
+    if end < start:
+        start, end = end, start
+    if (end - start).days > 366:
+        start = end.replace(year=end.year - 1)
+    total, by_doctor, by_hour = services.waiting_times(request.organization, start, end)
+    ctx = {"start": start, "end": end, "total": total, "by_doctor": by_doctor, "by_hour": by_hour}
+    return render(request, "dashboard/report_waiting.html", ctx)

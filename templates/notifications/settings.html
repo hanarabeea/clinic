@@ -49,6 +49,19 @@
       <button type="submit" class="btn-primary">{% translate "حفظ" %}</button>
     </div>
   </section>
+
+  <section class="card space-y-4 p-4 sm:p-6" id="digest-settings">
+    <h2 class="text-[15px] font-bold">{% translate "ملخص الليل لصاحب العيادة" %}</h2>
+    <label class="flex items-start gap-2 text-sm font-semibold">{{ form.digest_enabled }} <span>{{ form.digest_enabled.label }}<span class="block text-xs font-normal text-stone-500">{{ form.digest_enabled.help_text }}</span></span></label>
+    <div class="grid gap-4 sm:grid-cols-3">
+      {% include "partials/field.html" with field=form.digest_hour %}
+      {% include "partials/field.html" with field=form.digest_whatsapp %}
+      <label class="flex items-center gap-2 text-sm font-semibold">{{ form.digest_email }} {{ form.digest_email.label }}</label>
+    </div>
+    <div class="flex justify-end">
+      <button type="submit" class="btn-primary">{% translate "حفظ" %}</button>
+    </div>
+  </section>
 </form>
 
 <section class="card mt-6 p-4 sm:p-6">

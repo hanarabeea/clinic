@@ -29,6 +29,10 @@ class NotificationSettingsForm(forms.ModelForm):
             "waitlist_hold_minutes",
             "no_show_risk_count",
             "risk_extra_reminder_hours",
+            "digest_enabled",
+            "digest_hour",
+            "digest_whatsapp",
+            "digest_email",
         ]
         widgets = {"quiet_start": TIME_WIDGET, "quiet_end": TIME_WIDGET, "urgent_until": TIME_WIDGET}
 
@@ -43,6 +47,22 @@ class NotificationSettingsForm(forms.ModelForm):
         if not 1 <= value <= 168:
             raise ValidationError(_("من ساعة لحد أسبوع."))
         return value
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["digest_hour"].required = False  # empty = the usual 22:00
+
+    def clean_digest_hour(self):
+        value = self.cleaned_data.get("digest_hour")
+        if value is None:
+            return 22
+        if value > 23:
+            raise ValidationError(_("من 0 لـ23."))
+        return value
+
+    def clean_digest_whatsapp(self):
+        raw = (self.cleaned_data.get("digest_whatsapp") or "").strip()
+        return to_e164(raw) if raw else ""
 
     def clean_wa_min_gap_seconds(self):
         value = self.cleaned_data["wa_min_gap_seconds"]

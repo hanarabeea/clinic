@@ -97,6 +97,7 @@ results so the doctor sees it before adding.
 | 24 | 2.2, 3.3 | Results loop (largest risk of something being missed). |
 | 25 | 3.1, 3.2, 3.4, 3.5 | OB/GYN depth. |
 | 26 | 4.1 – 4.4 | Patients self-serve. |
+| 27 | 2.7 (rule-based), 5.5, 5.6 | The "later" items that need no outside decision. |
 | later | 2.7, 2.8, 3.6, 3.7, 4.5, 4.6, 5.x | Each needs an outside decision (provider, legal, accountant) or is large. |
 
 ### Phase 21: Definition of Done
@@ -180,6 +181,16 @@ results so the doctor sees it before adding.
 - Recall lists (follow-up, screening, contraception, postpartum, lapsed) are previewed, chosen and sent through the
   outbox, consent-checked, without people already booked or recalled in the last 30 days.
 - New staff URLs gated (reception / viewer / other clinic); quality gates green; `tests/test_phase26.py`.
+
+### Phase 27: Definition of Done
+
+- The visit page lists what happened since the patient's last visit with this doctor (new allergies, emergencies,
+  operations, abnormal results, missed bookings, other doctors' visits, medicines started / stopped, her last message),
+  from recorded facts only; nothing on a first visit.
+- Reports show waiting, consultation and lateness in minutes (average, median, 90th percentile) per doctor and per
+  hour of arrival, finished visits only (report.finance).
+- When switched on, the owner gets one summary a night (WhatsApp and / or e-mail) after the chosen hour, numbers only.
+- Quality gates green; `tests/test_phase27.py`.
 
 ## Open questions for the owner
 
