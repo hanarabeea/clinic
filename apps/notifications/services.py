@@ -4,6 +4,7 @@ freshness. Every function is idempotent thanks to `ScheduledMessage.dedupe_key`.
 import uuid
 from datetime import datetime, timedelta
 
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -390,6 +391,34 @@ def create_test_message(org, *, channel, recipient, body, subject="", by=None):
     )
 
 
+def send_text(org, *, phone, body, key, patient=None, secret="", by=None):
+    """An automatic WhatsApp answer written for this moment (a booking code, the booking assistant): one outbox row,
+    sent right after the transaction commits. `secret` (a code) is masked in what is kept once it went."""
+    from . import dispatcher
+
+    now = timezone.now()
+    context = {"body": body}
+    if secret:
+        context.update({"secret": secret, "secret_keys": ["secret"]})
+    row, created = ScheduledMessage.objects.get_or_create(
+        dedupe_key=key,
+        defaults={
+            "organization": org,
+            "patient": patient,
+            "event": Event.SYSTEM,
+            "channel": MessageChannel.WHATSAPP,
+            "recipient": phone,
+            "send_at": now,
+            "next_attempt_at": now,
+            "context": context,
+            "created_by": by,
+        },
+    )
+    if created:
+        transaction.on_commit(lambda: dispatcher.send_now(row))
+    return row
+
+
 CONSENT_REASON = "مفيش موافقة"
 
 
@@ -459,9 +488,13 @@ def record_inbound(org_id, *, provider_message_id, from_number, body):
         defaults={"organization_id": org_id, "patient": patient, "from_number": e164, "body": body[:4000]},
     )
     if created:  # the gateway may deliver the same message twice: it is acted on once
+        from apps.online import bot
+
         from . import replies
 
-        replies.handle(msg)
+        # an open booking conversation (or "احجز") goes to the booking assistant; else a 1 / 2 answer
+        if not bot.handle(msg):
+            replies.handle(msg)
     return msg
 
 

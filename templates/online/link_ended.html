@@ -1,0 +1,12 @@
+{% extends "base_page.html" %}
+{% load i18n %}
+{% block title %}{% translate "اللينك انتهى" %}{% endblock %}
+{% block body %}
+<meta name="robots" content="noindex, nofollow">
+<div class="flex min-h-screen items-center justify-center bg-sand px-4">
+  <div class="card max-w-sm space-y-2 p-6 text-center">
+    <p class="text-lg font-bold">{% translate "اللينك ده مبقاش شغال" %}</p>
+    <p class="text-sm text-stone-600">{% translate "ممكن يكون عدّى وقته أو اتبعت لينك أجدد. اطلب لينك جديد من العيادة." %}</p>
+  </div>
+</div>
+{% endblock %}

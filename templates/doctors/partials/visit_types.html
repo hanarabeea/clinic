@@ -14,6 +14,7 @@
       </span>
       {% endif %}
       {% if not vt.is_active %}<span class="badge bg-stone-200 text-stone-700">{% translate "متوقف" %}</span>{% endif %}
+      {% if vt.bookable_online %}<span class="badge bg-sky-50 text-sky-900">{% translate "أونلاين" %}</span>{% endif %}
       <button type="button" class="ms-auto text-xs font-semibold text-red-700 hover:underline"
               hx-post="{% url 'doctors:visit_type_delete' vt.pk %}" hx-target="#visit-types" hx-swap="innerHTML"
               hx-confirm="{% translate 'تمسح نوع الزيارة ده؟' %}">{% translate "مسح" %}</button>
@@ -48,6 +49,7 @@
     </div>
     <label class="flex items-center gap-1 text-xs text-stone-600 sm:col-span-2"><input type="checkbox" name="is_followup"> {% translate "نوع إعادة" %}</label>
     <label class="flex items-center gap-1 text-xs text-stone-600"><input type="checkbox" name="is_active" checked> {% translate "مفعّل" %}</label>
+    <label class="flex items-center gap-1 text-xs text-stone-600"><input type="checkbox" name="bookable_online"> {% translate "يتحجز أونلاين" %}</label>
     <button type="submit" class="btn-primary sm:col-span-6 sm:justify-self-end sm:px-6">{% translate "إضافة نوع زيارة" %}</button>
   </form>
   {% if form.errors %}<p class="text-sm font-semibold text-red-700">{{ form.errors }}</p>{% endif %}

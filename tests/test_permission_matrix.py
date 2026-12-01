@@ -175,9 +175,16 @@ GATED = sorted(
 )
 
 
+PUBLIC_PATIENT_PAGES = [
+    "online:book", "online:book_days", "online:book_times", "online:book_details", "online:book_verify",
+    "online:logo", "online:portal", "online:portal_cancel", "online:portal_move", "online:portal_prescription",
+]  # fmt: skip
+
+
 def test_almost_every_url_is_gated():
-    """Only login/reset pages, the health check, the gateway webhook and a few "any member" pages (home, logo,
-    prescription PDF/list — which check permissions inside) are not behind a named permission."""
+    """Only login/reset pages, the health check, the gateway webhook, a few "any member" pages (home, logo,
+    prescription PDF/list — which check permissions inside), and the patients' own public pages (the clinic's booking
+    page, off unless the clinic opens it, and the personal link, which is its own key) are not behind a permission."""
     ungated = sorted(
         name
         for name, p in _patterns()
@@ -195,6 +202,7 @@ def test_almost_every_url_is_gated():
             "accounts:password_reset_complete",
             "messaging:whatsapp_webhook",
             "organizations:public_logo",
+            *PUBLIC_PATIENT_PAGES,
         ]
     )
     assert len(GATED) > 100

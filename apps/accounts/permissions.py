@@ -35,6 +35,7 @@ RECEPTION = VIEWER | {
     "appointment.cancel",
     "messages.view",
     "messages.retry",
+    "recall.send",
 }
 DOCTOR = VIEWER | {
     "invoice.view",
@@ -70,6 +71,7 @@ DOCTOR = VIEWER | {
     "appointment.overbook",
     "messages.view",
     "messages.retry",
+    "recall.send",
 }
 ADMIN = VIEWER | {
     "pregnancy.view_basic",
@@ -237,6 +239,7 @@ PERMISSION_GROUPS = [
     ("الرسايل", [
         ("messages.view", "سجل الرسايل", "يشوف الرسايل اللي اتبعتت للمرضى"),
         ("messages.retry", "إعادة إرسال رسالة", "يعيد إرسال رسالة فشلت"),
+        ("recall.send", "حملات التذكير", "قوايم المرضى اللي ميعادهم جه (إعادة، مسحة، بعد الولادة...) وبعت رسالة ليهم"),
     ]),
     ("الإدارة", [
         ("settings.manage", "إعدادات العيادة", "بيانات العيادة، الرسايل، الواتساب، الإيميل، الروشتة، ملف المريض"),
@@ -286,6 +289,7 @@ IMPLIES = {
     "treasury.operate": {"treasury.view"},
     "treasury.count": {"treasury.view"},
     "messages.retry": {"messages.view"},
+    "recall.send": {"patient.view_basic"},
 }
 
 

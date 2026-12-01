@@ -1,0 +1,33 @@
+{% extends "online/base_public.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "احجز ميعاد" %}{% endblock %}
+{% block subtitle %}<p class="text-xs text-white/70">{% translate "احجز ميعادك أونلاين" %}</p>{% endblock %}
+{% block content %}
+{% comment %}The booking page: visit type → day → time and her details → the WhatsApp code → booked. Each step is an
+HTMX partial swapped under the previous one; the details and the code replace the whole flow.{% endcomment %}
+{% if ns.intro %}<p class="card p-4 text-sm text-stone-700" dir="auto">{{ ns.intro }}</p>{% endif %}
+<div id="flow" class="space-y-4">
+  {% if types %}
+  <section class="card p-4">
+    <h1 class="mb-3 text-base font-bold">{% translate "١. نوع الزيارة" %}</h1>
+    <div class="grid gap-2 sm:grid-cols-2">
+      {% for t in types %}
+      <button type="button" class="btn-secondary h-auto justify-start py-2.5 text-start {% if vt and vt.pk == t.pk %}ring-2 ring-brand{% endif %}"
+              hx-get="{% url 'online:book_days' org.slug %}?visit_type={{ t.pk }}" hx-target="#days" hx-swap="innerHTML"
+              {% if vt and vt.pk == t.pk %}hx-trigger="load, click"{% endif %}
+              onclick="this.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('ring-2','ring-brand')); this.classList.add('ring-2','ring-brand')">
+        <span class="flex flex-col">
+          <span class="font-semibold">{{ t.name_ar }}</span>
+          <span class="text-xs font-normal text-stone-600">{{ t.doctor }}{% if t.price %} · <span class="num">{{ t.price|floatformat:0 }}</span> {% translate "ج.م" %}{% endif %}</span>
+        </span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  <div id="days"></div>
+  <div id="times"></div>
+  {% else %}
+  <p class="card p-4 text-stone-700">{% translate "مفيش حجز أونلاين متاح دلوقتي. كلّم العيادة." %}</p>
+  {% endif %}
+</div>
+{% endblock %}

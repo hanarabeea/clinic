@@ -1,0 +1,27 @@
+{% extends "base_page.html" %}
+{% load static i18n %}
+{% comment %}Pages patients open without signing in (the clinic's booking page, their own link): the clinic's colours,
+logo and name on top, one column of content under it, readable on a phone first.{% endcomment %}
+{% block title %}{% block page_title %}{% endblock %}{% endblock %}
+{% block body %}
+<meta name="robots" content="noindex, nofollow">
+<div class="min-h-screen bg-sand">
+  <header class="side">
+    <div class="mx-auto flex max-w-2xl items-center gap-3 px-4 py-4">
+      {% if clinic_settings.logo and ns.booking_enabled %}
+      <span class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1">
+        <img src="{% url 'online:logo' org.slug %}?v={{ clinic_settings.updated_at|date:'U' }}" alt="" class="max-h-full max-w-full object-contain">
+      </span>
+      {% endif %}
+      <div class="min-w-0">
+        <p class="truncate text-base leading-6 font-bold text-white">{% if clinic_settings.clinic_name_ar %}{{ clinic_settings.clinic_name_ar }}{% else %}{{ org.name_ar }}{% endif %}</p>
+        {% block subtitle %}{% endblock %}
+      </div>
+    </div>
+  </header>
+  <main class="mx-auto max-w-2xl space-y-4 px-4 py-5">
+    {% block content %}{% endblock %}
+  </main>
+  <p class="pb-6 text-center text-xs text-stone-500">DigiClinic</p>
+</div>
+{% endblock %}

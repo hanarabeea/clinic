@@ -1,0 +1,14 @@
+{% load i18n %}
+<form class="card space-y-4 p-4" hx-post="{% url 'online:book_verify' org.slug %}" hx-target="#flow" hx-swap="innerHTML">
+  {% csrf_token %}
+  {{ code_form.code_id }}
+  <div>
+    <p class="text-base font-bold">{% translate "اكتب الكود" %}</p>
+    <p class="mt-1 text-sm text-stone-600">{% blocktranslate with p=phone %}بعتنا كود من 6 أرقام على واتساب <span dir="ltr" class="num">{{ p }}</span>. صالح 10 دقايق.{% endblocktranslate %}</p>
+  </div>
+  <p class="rounded-lg bg-stone-50 px-3 py-2 text-sm">{{ vt.name_ar }} · {{ vt.doctor }} · <b>{{ choice.day|weekday }}</b> {% if choice.is_queue %}{% blocktranslate with n=choice.number %}رقم {{ n }}{% endblocktranslate %} ({% translate "حوالي" %} {{ choice.start_at|clock_ar }}){% else %}{{ choice.start_at|clock_ar }}{% endif %}</p>
+  {% include "partials/field.html" with field=code_form.code %}
+  <div id="code-msg"></div>
+  <button class="btn-primary w-full">{% translate "أكّد الحجز" %}</button>
+  <p class="text-xs text-stone-500">{% translate "الكود ماوصلش؟ استنى دقيقة، أو ارجع واطلبه تاني." %} <a class="link" href="">{% translate "ابدأ من الأول" %}</a></p>
+</form>

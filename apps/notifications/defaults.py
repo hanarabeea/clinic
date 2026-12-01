@@ -121,6 +121,15 @@ DEFAULT_TEMPLATES = [
         "body": "تمام يا {first_name}، ميعادك مع {doctor_name} يوم {date}، {time_label} اتأكد. في انتظارك.",
         "email_subject": "ميعادك اتأكد",
     },
+    {
+        "event": Event.PATIENT_LINK,
+        "name_ar": "لينك المريض",
+        "body": (
+            "أهلًا {first_name}، ده لينك مواعيدك وروشتاتك في {clinic_name}:\n{patient_link}\n"
+            "من اللينك تقدر تلغي أو تغيّر ميعادك. اللينك ليك إنت بس، ماتبعتهوش لحد."
+        ),
+        "email_subject": "مواعيدك وروشتاتك",
+    },
     # The two below are for OB/GYN clinics only ("obgyn": seeding skips them elsewhere).
     {
         "event": Event.MILESTONE_DUE,
@@ -174,5 +183,5 @@ def templates_for(org) -> list[dict]:
 # Events added after a clinic was set up: `add_missing` gives it their default template (and only theirs).
 LATER_EVENTS = (
     Event.OPERATION_BOOKED, Event.OPERATION_REMINDER, Event.OPERATION_CHANGED, Event.MILESTONE_DUE, Event.POSTPARTUM,
-    Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED, Event.CONTRACEPTION_DUE, Event.SCREENING_DUE,
+    Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED, Event.CONTRACEPTION_DUE, Event.SCREENING_DUE, Event.PATIENT_LINK,
 )  # fmt: skip

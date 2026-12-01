@@ -167,6 +167,20 @@ results so the doctor sees it before adding.
 - Reception 403 and another clinic 404 on every new URL; merge moves the cycles; quality gates green;
   `tests/test_phase25.py`.
 
+### Phase 26: Definition of Done
+
+- Everything patient-facing is off until the owner switches it on; only visit types marked "online" are offered.
+- The booking page books through the same engine after a WhatsApp code (10 minutes, 5 tries, 3 codes per phone and 10
+  per address per hour); a time taken meanwhile is refused; the code is never stored in clear; an existing file is
+  used only when phone and first two names match.
+- "احجز" on WhatsApp from a known number lists the next free times and books the one chosen (asks which patient on a
+  family number; a new number gets the page link); a "1" outside a conversation still confirms a booking.
+- The patient link shows her coming bookings, prescriptions and invoices, cancels / moves within the clinic's notice
+  through the usual services, and stops working when revoked, replaced, expired or switched off.
+- Recall lists (follow-up, screening, contraception, postpartum, lapsed) are previewed, chosen and sent through the
+  outbox, consent-checked, without people already booked or recalled in the last 30 days.
+- New staff URLs gated (reception / viewer / other clinic); quality gates green; `tests/test_phase26.py`.
+
 ## Open questions for the owner
 
 1. Which clinics / centers will use it first: only this OB/GYN center, or general clinics too? (Changes the weight of
@@ -174,6 +188,8 @@ results so the doctor sees it before adding.
 2. Is sending patient data (audio, text) to a cloud AI acceptable, or must everything stay on the clinic's machine?
    (Decides 2.7 / 2.8.)
 3. Does the center want patients to book and pay online (4.1, 4.5), or keep all booking through reception?
+   **Phase 26 built booking (4.1-4.4) switched off by default**: the owner turns each part on in Settings. Online
+   payment (4.5) is not built.
 4. Reference for fetal growth: Hadlock or INTERGROWTH-21st? (Default proposal was INTERGROWTH-21st, a setting.)
    **Phase 25 uses Hadlock only**: its formulas are published and can be checked by hand; INTERGROWTH-21st's fetal
    standards are not a closed formula and could not be verified here. Adding it later means a table of its centiles

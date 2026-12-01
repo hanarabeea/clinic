@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{{ label }}{% endblock %}
+{% block content %}
+{% comment %}One recall list: who is due and why. Patients who agreed to messages are ticked; the rest are shown but can't
+be picked (call them). The text is the clinic's own, with the usual {variables}.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'recalls:home' %}" class="btn-icon" aria-label="{% translate 'رجوع' %}">{% icon "arrow-right" "size-5" %}</a>
+  <h1>{{ label }}</h1>
+  <p class="page-sub">{% blocktranslate with n=cooldown %}اللي عنده حجز جاي، أو اتبعتله نفس التذكير في آخر {{ n }} يوم، مش في القايمة.{% endblocktranslate %}</p>
+</div>
+<form method="post" class="max-w-3xl space-y-4" x-data="{ all: true }">
+  {% csrf_token %}
+  <div class="card overflow-x-auto">
+    <table class="data-table">
+      <thead><tr>
+        <th class="w-10"><input type="checkbox" checked aria-label="{% translate 'الكل' %}" @change="$root.querySelectorAll('input[name=patients]:not(:disabled)').forEach(c => c.checked = $event.target.checked)"></th>
+        <th>{% translate "المريض" %}</th><th>{% translate "السبب" %}</th><th>{% translate "الموبايل" %}</th>
+      </tr></thead>
+      <tbody>
+        {% for c in people %}
+        <tr class="{% if not c.can_message %}text-stone-500{% endif %}">
+          <td><input type="checkbox" name="patients" value="{{ c.patient.pk }}" {% if c.can_message %}checked{% else %}disabled{% endif %} aria-label="{{ c.patient.full_name }}"></td>
+          <td>{% if can.patient_view_basic %}<a class="link font-semibold" href="{% url 'patients:detail' c.patient.pk %}">{{ c.patient.full_name }}</a>{% else %}{{ c.patient.full_name }}{% endif %}
+            {% if not c.can_message %}<span class="badge bg-amber-50 text-amber-900">{% translate "مش موافق على الرسايل" %}</span>{% endif %}</td>
+          <td class="text-sm">{{ c.reason }}</td>
+          <td class="num" dir="ltr">{{ c.patient.phone }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="py-6 text-center text-stone-500">{% translate "القايمة فاضية." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if people %}
+  <div class="card space-y-2 p-4">
+    <label for="recall-body" class="ws-label">{% translate "نص الرسالة" %}</label>
+    <textarea id="recall-body" name="body" rows="4" class="input" dir="auto">{{ body }}</textarea>
+    <p class="text-xs text-stone-500">{% blocktranslate %}تقدر تستخدم {first_name} و{clinic_name} و{clinic_phone}.{% endblocktranslate %} {% blocktranslate with n=max %}لحد {{ n }} مريض في المرة.{% endblocktranslate %}</p>
+    <button class="btn-primary" onclick="return confirm('{% translate "تبعت الرسالة للمرضى المختارين؟" %}')">{% icon "whatsapp-logo" "size-4" %}{% translate "ابعت للمختارين" %}</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "apps.obstetrics",
     "apps.center",
     "apps.results",
+    "apps.online",
+    "apps.recalls",
     "apps.ledger",
     "apps.treasury",
     "apps.theatre",

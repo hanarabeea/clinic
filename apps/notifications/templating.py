@@ -40,6 +40,7 @@ VARIABLES = {
     "hold_minutes": "مهلة الرد (دقيقة)",
     "method_name": "وسيلة منع الحمل",
     "due_date": "الميعاد",
+    "patient_link": "لينك المريض",
 }
 
 MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
@@ -187,6 +188,7 @@ def sample_ctx(org) -> dict:
         room_name="غرفة العمليات",
         next_visit_date=fmt_date((day + timedelta(days=14)).date()),
         method_name="لولب نحاس",
+        patient_link="https://clinic.example/p/xxxxxxxx/",
         due_date=fmt_date((day + timedelta(days=10)).date()),
     )
     doctor = Doctor.objects.filter(organization=org).first()

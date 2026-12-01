@@ -133,6 +133,8 @@ class VisitType(TenantScopedModel):
     color = models.CharField(_("اللون"), max_length=7, default="#0E7C86")
     order = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    # offered on the clinic's booking page and the WhatsApp booking assistant (docs/plan/15-enhancements.md §4.1)
+    bookable_online = models.BooleanField(_("يتحجز أونلاين"), default=False)
     # Made by the system (the emergency arrival's visit type): never offered in booking, not listed in Settings.
     is_system = models.BooleanField(default=False, editable=False)
 

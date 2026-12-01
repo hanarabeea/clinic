@@ -1,0 +1,31 @@
+{% load i18n %}
+<form class="card space-y-4 p-4" hx-post="{% url 'online:book_details' org.slug %}" hx-target="#flow" hx-swap="innerHTML">
+  {% csrf_token %}
+  <input type="hidden" name="visit_type" value="{{ vt.pk }}">
+  <fieldset>
+    <legend class="mb-3 text-base font-bold">{% blocktranslate with d=day|weekday %}٣. الميعاد ({{ d }}){% endblocktranslate %}</legend>
+    {% if options %}
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {% for o in options %}
+      <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 has-checked:border-brand has-checked:bg-brand-soft">
+        <input type="radio" name="choice" value="{{ o.key }}" required {% if forloop.first %}checked{% endif %}>
+        <span class="num text-sm font-semibold">{% if o.is_queue %}{% blocktranslate with n=o.number %}رقم {{ n }}{% endblocktranslate %} <span class="font-normal text-stone-600">({% translate "حوالي" %} {{ o.start_at|clock_ar }})</span>{% else %}{{ o.start_at|clock_ar }}{% endif %}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-stone-600">{% translate "اليوم ده اتملى، اختار يوم تاني." %}</p>
+    {% endif %}
+  </fieldset>
+  {% if options %}
+  <div class="grid gap-3 border-t border-stone-100 pt-4 sm:grid-cols-2">
+    <p class="text-base font-bold sm:col-span-2">{% translate "٤. بياناتك" %}</p>
+    {% include "partials/field.html" with field=form.name %}
+    {% include "partials/field.html" with field=form.phone %}
+    {% include "partials/field.html" with field=form.gender %}
+    <label class="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" name="consent" checked class="mt-1"> {{ form.consent.label }}</label>
+  </div>
+  <div id="details-msg"></div>
+  <button class="btn-primary w-full">{% translate "ابعتلي كود التأكيد على الواتساب" %}</button>
+  {% endif %}
+</form>

@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -90,6 +91,16 @@ def patient_detail(request, pk):
 
         ctx["operations"] = (
             Operation.objects.filter(patient=patient).select_related("room").order_by("-planned_start")[:10]
+        )
+    # her own link (plan 15 §4.3): only when the clinic switched links on
+    from apps.online.models import OnlineSettings, PatientLink
+
+    if OnlineSettings.for_org(request.organization).links_enabled:
+        ctx["link_enabled"] = True
+        ctx["live_link"] = (
+            PatientLink.objects.filter(patient=patient, revoked_at__isnull=True, expires_at__gt=timezone.now())
+            .order_by("-created_at")
+            .first()
         )
     return render(request, "patients/detail.html", ctx)
 

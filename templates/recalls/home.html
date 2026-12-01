@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "حملات التذكير" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "حملات التذكير" %}</h1>
+  <p class="page-sub">{% translate "قوايم المرضى اللي ميعادهم جه ولسه ماحجزوش. افتح القايمة، راجعها، واختار مين تبعتله." %}</p>
+</div>
+<div class="card max-w-3xl overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "القايمة" %}</th><th class="text-end!">{% translate "عدد المرضى" %}</th><th class="text-end!">{% translate "موافقين على الرسايل" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for kind, label, n, ok in lists %}
+      <tr>
+        <td class="font-semibold">{{ label }}</td>
+        <td class="num text-end">{{ n }}</td>
+        <td class="num text-end">{{ ok }}</td>
+        <td class="text-end"><a class="btn-secondary min-h-8 px-3 py-1 text-xs" href="{% url 'recalls:kind' kind %}">{% translate "افتح" %}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<h2 class="section-title mt-6">{% translate "اللي اتبعت" %}</h2>
+<div class="card max-w-3xl overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "التاريخ" %}</th><th>{% translate "القايمة" %}</th><th class="text-end!">{% translate "رسايل" %}</th><th>{% translate "بعتها" %}</th></tr></thead>
+    <tbody>
+      {% for c in campaigns %}
+      <tr><td dir="ltr" class="text-end">{{ c.created_at|day }}</td><td>{{ c.get_kind_display }}</td><td class="num text-end">{{ c.sent_count }}</td><td>{{ c.created_by.get_full_name|default:c.created_by }}</td></tr>
+      {% empty %}
+      <tr><td colspan="4" class="text-center text-stone-500">{% translate "لسه مفيش حملات." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

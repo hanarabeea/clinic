@@ -1,0 +1,45 @@
+{% extends "online/base_public.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "غيّر الميعاد" %}{% endblock %}
+{% block subtitle %}<p class="truncate text-xs text-white/70">{{ appt.patient.full_name }}</p>{% endblock %}
+{% block content %}
+<a class="link text-sm" href="{% url 'online:portal' token %}">{% icon "arrow-right" "size-4" %} {% translate "رجوع لمواعيدي" %}</a>
+<section class="card space-y-3 p-4">
+  <h1 class="text-base font-bold">{% translate "ميعادك دلوقتي" %}</h1>
+  <p class="text-sm">{{ appt.visit_type.name_ar }} · {{ appt.doctor }} · <b>{{ appt.date|weekday }}</b> {{ appt.start_at|clock_ar }}</p>
+</section>
+<section class="card space-y-3 p-4">
+  <h2 class="text-base font-bold">{% translate "اختار يوم تاني" %}</h2>
+  {% if days %}
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {% for d, n in days %}
+    <a class="btn-secondary h-auto flex-col items-start py-2 text-start {% if day == d %}ring-2 ring-brand{% endif %}" href="?day={{ d|date:'Y-m-d' }}">
+      <span class="font-semibold">{{ d|weekday }}</span>
+      <span class="text-xs font-normal text-stone-600">{% blocktranslate count n=n %}ميعاد واحد فاضي{% plural %}{{ n }} مواعيد فاضية{% endblocktranslate %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-sm text-stone-600">{% translate "مفيش مواعيد فاضية في الأيام الجاية. كلّم العيادة." %}</p>
+  {% endif %}
+</section>
+{% if day %}
+<form method="post" class="card space-y-3 p-4">
+  {% csrf_token %}
+  <p class="text-base font-bold">{{ day|weekday }}</p>
+  {% if options %}
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    {% for o in options %}
+    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 has-checked:border-brand has-checked:bg-brand-soft">
+      <input type="radio" name="choice" value="{{ o.key }}" required {% if forloop.first %}checked{% endif %}>
+      <span class="num text-sm font-semibold">{% if o.is_queue %}{% blocktranslate with n=o.number %}رقم {{ n }}{% endblocktranslate %}{% else %}{{ o.start_at|clock_ar }}{% endif %}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <button class="btn-primary w-full">{% translate "غيّر للميعاد ده" %}</button>
+  {% else %}
+  <p class="text-sm text-stone-600">{% translate "اليوم ده اتملى، اختار يوم تاني." %}</p>
+  {% endif %}
+</form>
+{% endif %}
+{% endblock %}

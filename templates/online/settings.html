@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "الحجز الأونلاين" %}{% endblock %}
+{% block content %}
+{% comment %}The clinic opens its booking page, the WhatsApp booking assistant and the patient link (all off until the
+owner switches them on), and picks the visit types patients may book themselves.{% endcomment %}
+<div class="page-head"><h1>{% translate "الإعدادات" %}</h1></div>
+{% include "partials/settings_tabs.html" %}
+<form method="post" class="max-w-3xl space-y-4">
+  {% csrf_token %}
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "صفحة الحجز" %}</h2>
+    <p class="text-sm text-stone-600">{% translate "المريض يختار نوع الزيارة واليوم والساعة، ويكتب اسمه ورقمه، ويوصله كود على الواتساب يأكد بيه. الحجز بيدخل جدول الاستقبال زي أي حجز (مصدره: أونلاين)." %}</p>
+    <p class="flex flex-wrap items-center gap-2 rounded-lg bg-stone-50 px-3 py-2 text-sm"><span class="text-stone-600">{% translate "لينك الصفحة:" %}</span> <span class="num font-semibold" dir="ltr">{{ book_url }}</span></p>
+    <div class="grid gap-3 sm:grid-cols-3">
+      {% include "partials/field.html" with field=form.booking_enabled %}
+      {% include "partials/field.html" with field=form.days_ahead %}
+      {% include "partials/field.html" with field=form.min_notice_hours %}
+    </div>
+    {% include "partials/field.html" with field=form.intro %}
+    <fieldset>
+      <legend class="ws-label mb-1">{% translate "أنواع الزيارات اللي تتحجز أونلاين" %}</legend>
+      <div class="grid gap-1 sm:grid-cols-2">
+        {% for vt in types %}
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="online_types" value="{{ vt.pk }}" {% if vt.bookable_online %}checked{% endif %}> {{ vt.name_ar }} <span class="text-xs text-stone-500">({{ vt.doctor }})</span></label>
+        {% empty %}<p class="text-sm text-stone-600">{% translate "مفيش أنواع زيارات." %}</p>{% endfor %}
+      </div>
+    </fieldset>
+  </section>
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "الحجز من الواتساب" %}</h2>
+    <p class="text-sm text-stone-600">{% translate "المريض المتسجل عندكم يبعت «احجز» على واتساب العيادة، فيوصله أنواع الزيارات وأقرب المواعيد الفاضية بأرقام، ويختار برقم. الرقم الجديد بيوصله لينك صفحة الحجز." %}</p>
+    {% include "partials/field.html" with field=form.bot_enabled %}
+  </section>
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "لينك المريض" %}</h2>
+    <p class="text-sm text-stone-600">{% translate "من صفحة المريض: «ابعت لينك المريض». فيه مواعيده الجاية (يلغي أو يغيّر قبل الميعاد بالوقت اللي تحدده)، وروشتاته وفواتيره. كل لينك جديد بيوقف القديم." %}</p>
+    <div class="grid gap-3 sm:grid-cols-3">
+      {% include "partials/field.html" with field=form.links_enabled %}
+      {% include "partials/field.html" with field=form.change_min_hours %}
+      {% include "partials/field.html" with field=form.link_days %}
+    </div>
+    {% include "partials/field.html" with field=form.show_results %}
+  </section>
+  <button class="btn-primary">{% translate "حفظ" %}</button>
+</form>
+{% endblock %}

@@ -31,3 +31,23 @@ def day(value, arg="") -> str:
         value = value.astimezone(CAIRO) if value.tzinfo else value
     text = dateformat.format(value, "j F" if arg == "short" else "j F Y")
     return format_html('<bdi dir="rtl">{}</bdi>', text)
+
+
+@register.filter
+def weekday(value) -> str:
+    """`الثلاثاء 14 أكتوبر`: the way patient messages write a day (pages patients see)."""
+    if value in (None, ""):
+        return ""
+    from apps.notifications.templating import fmt_date
+
+    return fmt_date(value)
+
+
+@register.filter
+def clock_ar(value) -> str:
+    """`4:30 م`: the way patient messages write a time (pages patients see)."""
+    if value in (None, ""):
+        return ""
+    from apps.notifications.templating import fmt_time
+
+    return fmt_time(value)

@@ -384,8 +384,9 @@ def test_template_validation_rejects_unknown_variables():
 def test_seed_notifications_is_idempotent(org_a):
     call_command("seed_notifications")
     call_command("seed_notifications")
-    # 9 templates for visits + 3 for operations (phase 15) + waiting-list offer and reply confirmation (phase 22)
-    assert NotificationTemplate.objects.filter(organization=org_a).count() == 14
+    # 9 for visits + 3 for operations (phase 15) + waiting-list offer and reply confirmation (phase 22) + the
+    # patient link (phase 26)
+    assert NotificationTemplate.objects.filter(organization=org_a).count() == 15
     reminders = NotificationTemplate.objects.filter(organization=org_a, event=Event.REMINDER).order_by("order")
     assert [(t.offset_minutes, t.min_lead_minutes, t.applies_to_mode) for t in reminders] == [
         (1440, 120, "all"),

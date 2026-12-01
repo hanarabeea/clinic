@@ -1,0 +1,85 @@
+{% extends "online/base_public.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "مواعيدي" %}{% endblock %}
+{% block subtitle %}<p class="truncate text-xs text-white/70">{{ patient.full_name }}</p>{% endblock %}
+{% block content %}
+{% comment %}The patient's own link: her coming bookings (cancel / move while the clinic's notice allows), prescriptions as
+PDF, invoices, and results when the clinic chose to show them. Nothing here shows anyone else.{% endcomment %}
+{% if notice %}<p class="notice notice-info" role="status">{% icon "check-circle" "size-5 shrink-0" %}<span>{{ notice }}</span></p>{% endif %}
+{% if error %}<p class="notice notice-danger" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}<span>{{ error }}</span></p>{% endif %}
+
+<section class="card">
+  <h1 class="border-b border-stone-200 px-4 py-3 text-base font-bold">{% translate "مواعيدك الجاية" %}</h1>
+  {% if coming %}
+  <ul class="divide-y divide-stone-100">
+    {% for a, changeable in coming %}
+    <li class="space-y-2 px-4 py-3">
+      <p class="font-semibold">{{ a.date|weekday }}، {% if a.queue_number %}{% blocktranslate with n=a.queue_number %}رقم {{ n }}{% endblocktranslate %} ({% translate "حوالي" %} {{ a.start_at|clock_ar }}){% else %}{{ a.start_at|clock_ar }}{% endif %}</p>
+      <p class="text-sm text-stone-600">{{ a.visit_type.name_ar }} · {{ a.doctor }}{% if a.status == "confirmed" %} · <span class="text-green-800">{% translate "متأكد" %}</span>{% endif %}</p>
+      {% if changeable %}
+      <div class="flex flex-wrap gap-2">
+        <a class="btn-secondary min-h-9 px-3 py-1 text-sm" href="{% url 'online:portal_move' token a.pk %}">{% icon "calendar-blank" "size-4" %}{% translate "غيّر الميعاد" %}</a>
+        <form method="post" action="{% url 'online:portal_cancel' token a.pk %}" onsubmit="return confirm('{% translate "تلغي الحجز ده؟" %}')">
+          {% csrf_token %}
+          <button class="btn-ghost min-h-9 px-3 py-1 text-sm text-red-700">{% translate "إلغاء الحجز" %}</button>
+        </form>
+      </div>
+      {% else %}
+      <p class="text-xs text-stone-500">{% blocktranslate with n=ns.change_min_hours %}التغيير من هنا بيقفل قبل الميعاد بـ{{ n }} ساعات. للتغيير كلّم العيادة.{% endblocktranslate %}</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="px-4 py-3 text-sm text-stone-600">{% translate "مفيش مواعيد جاية." %}</p>
+  {% endif %}
+  {% if ns.booking_enabled %}<p class="border-t border-stone-100 px-4 py-3"><a class="link text-sm font-semibold" href="{% url 'online:book' org.slug %}">{% translate "احجز ميعاد جديد" %}</a></p>{% endif %}
+</section>
+
+{% if prescriptions %}
+<section class="card">
+  <h2 class="border-b border-stone-200 px-4 py-3 text-base font-bold">{% translate "الروشتات" %}</h2>
+  <ul class="divide-y divide-stone-100">
+    {% for rx in prescriptions %}
+    <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
+      <span class="num font-semibold" dir="ltr">{{ rx.display_number }}</span>
+      <span class="text-stone-600">{% if rx.issued_at %}{{ rx.issued_at|day }}{% endif %}</span>
+      <a class="link ms-auto font-semibold" href="{% url 'online:portal_prescription' token rx.pk %}" target="_blank" rel="noopener">{% icon "file-pdf" "size-4" %} PDF</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if invoices %}
+<section class="card">
+  <h2 class="border-b border-stone-200 px-4 py-3 text-base font-bold">{% translate "الفواتير" %}</h2>
+  <ul class="divide-y divide-stone-100">
+    {% for inv in invoices %}
+    <li class="flex items-center gap-3 px-4 py-2.5 text-sm">
+      <span class="num font-semibold" dir="ltr">{{ inv.label }}</span>{% if inv.is_credit %} <span class="badge bg-stone-100 text-stone-700">{% translate "إشعار دائن" %}</span>{% endif %}
+      <span class="text-stone-600">{{ inv.date|day }}</span>
+      <span class="num ms-auto" dir="ltr">{{ inv.patient_share|stringformat:".2f" }} {% translate "ج.م" %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if results %}
+<section class="card">
+  <h2 class="border-b border-stone-200 px-4 py-3 text-base font-bold">{% translate "نتايج التحاليل" %}</h2>
+  <ul class="divide-y divide-stone-100">
+    {% for r in results %}
+    <li class="flex flex-wrap items-center gap-x-3 px-4 py-2 text-sm">
+      <span class="font-semibold" dir="ltr">{{ r.name }}</span>
+      <span class="num" dir="ltr">{{ r.display_value }}</span>
+      <span class="ms-auto text-xs text-stone-500">{{ r.taken_on|day }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="px-4 pb-3 text-xs text-stone-500">{% translate "الدكتور هو اللي بيشرح النتيجة. لو عندك سؤال كلّم العيادة." %}</p>
+</section>
+{% endif %}
+<p class="text-center text-xs text-stone-500">{% translate "اللينك ده ليك إنت بس، ماتبعتهوش لحد." %}</p>
+{% endblock %}

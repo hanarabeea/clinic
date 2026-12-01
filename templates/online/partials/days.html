@@ -1,0 +1,18 @@
+{% load i18n %}
+<section class="card p-4">
+  <h2 class="mb-3 text-base font-bold">{% translate "٢. اليوم" %}</h2>
+  {% if days %}
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {% for d, n in days %}
+    <button type="button" class="btn-secondary h-auto flex-col items-start py-2 text-start"
+            hx-get="{% url 'online:book_times' org.slug %}?visit_type={{ vt.pk }}&day={{ d|date:'Y-m-d' }}" hx-target="#times" hx-swap="innerHTML"
+            onclick="this.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('ring-2','ring-brand')); this.classList.add('ring-2','ring-brand')">
+      <span class="font-semibold">{{ d|weekday }}</span>
+      <span class="text-xs font-normal text-stone-600">{% blocktranslate count n=n %}ميعاد واحد فاضي{% plural %}{{ n }} مواعيد فاضية{% endblocktranslate %}</span>
+    </button>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-sm text-stone-600">{% translate "مفيش مواعيد فاضية في الأيام الجاية. كلّم العيادة." %}</p>
+  {% endif %}
+</section>

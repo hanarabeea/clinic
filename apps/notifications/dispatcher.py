@@ -74,7 +74,9 @@ class Dispatcher:
 
     def process(self, row, *, now):
         ns = NotificationSettings.for_org(row.organization)
-        if row.event != Event.TEST:
+        # a test, or an automatic answer to something the person just asked for (a booking code, the booking
+        # assistant's reply): no consent / quiet-hours rules, it goes now
+        if row.event not in (Event.TEST, Event.SYSTEM):
             verdict = self.freshness(row, ns, now)
             if verdict:
                 status, reason = verdict
@@ -84,13 +86,18 @@ class Dispatcher:
 
         self.render(row)
         result = self.send(row, ns)
+        secret = bool((row.context or {}).get("secret_keys"))
+        if secret:
+            # a one-time code or a personal link: what is kept (the row, the delivery log) never shows it, and it is
+            # never retried (the value is gone; a new code / link is a click away)
+            scrub(row)
         self._record_delivery(row, result)
         if result.ok:
             row.sent_at = timezone.now()
             return self._finish(row, MessageStatus.SENT, "")
         row.attempts += 1
         delays = settings.MESSAGING_RETRY_DELAYS
-        if result.temporary and row.attempts <= len(delays) and row.event != Event.TEST:
+        if result.temporary and row.attempts <= len(delays) and row.event != Event.TEST and not secret:
             row.next_attempt_at = now + timedelta(seconds=delays[row.attempts - 1])
             return self._finish(row, MessageStatus.PENDING, result.error)
         self._finish(row, MessageStatus.FAILED, result.error)
@@ -132,9 +139,10 @@ class Dispatcher:
         return None
 
     def render(self, row):
-        if row.event == Event.TEST:
+        if row.event in (Event.TEST, Event.SYSTEM):
             row.rendered_text = row.context.get("body", "")
-            row.rendered_subject = row.context.get("subject", "") or _("رسالة تجربة من DigiClinic")
+            default = _("رسالة تجربة من DigiClinic") if row.event == Event.TEST else row.get_event_display()
+            row.rendered_subject = row.context.get("subject", "") or default
             return
         if row.prescription_id:
             ctx = templating.prescription_ctx(row.prescription)
@@ -144,7 +152,8 @@ class Dispatcher:
             else:
                 ctx = templating.patient_ctx(row.organization, row.patient) if row.patient else {}
         ctx.update(row.context or {})
-        row.rendered_text = templating.render(row.template.body if row.template else "", ctx)
+        body = (row.context or {}).get("template_body") or (row.template.body if row.template else "")
+        row.rendered_text = templating.render(body, ctx)
         if self._wants_reply_hint(row):
             row.rendered_text += "\n\n" + self._ns(row).reply_hint
         subject = (row.template.email_subject if row.template else "") or row.get_event_display()
@@ -318,11 +327,40 @@ def recover_interrupted():
     )
 
 
+MASK = "••••••"
+
+
+def scrub(row):
+    """Take the values named in `context["secret_keys"]` out of the stored text and context."""
+    ctx = dict(row.context or {})
+    secrets = [str(ctx.get(k)) for k in ctx.pop("secret_keys", []) if ctx.get(k)]
+    for key in list(ctx):
+        value = ctx[key]
+        if isinstance(value, str):
+            for s in secrets:
+                value = value.replace(s, MASK)
+            ctx[key] = value
+    for s in secrets:
+        row.rendered_text = (row.rendered_text or "").replace(s, MASK)
+    row.context = {k: v for k, v in ctx.items() if v not in secrets}
+    row.save(update_fields=["rendered_text", "context", "updated_at"])
+
+
 def send_now(row):
-    """Used by the "ابعت تجربة" button: process one test row synchronously."""
-    ScheduledMessage.objects.filter(pk=row.pk).update(status=MessageStatus.SENDING)
+    """Process one row synchronously ("ابعت تجربة", a booking code, the booking assistant's answer). The row is
+    claimed first, so the scheduler's own loop can never send it a second time."""
+    claimed = ScheduledMessage.objects.filter(pk=row.pk, status=MessageStatus.PENDING).update(
+        status=MessageStatus.SENDING
+    )
+    if not claimed:
+        row.refresh_from_db()
+        return row
     row.status = MessageStatus.SENDING
-    Dispatcher().process(row, now=timezone.now())
+    try:
+        Dispatcher().process(row, now=timezone.now())
+    except Exception:
+        logger.exception("send_now failed for scheduled message %s", row.pk)
+        Dispatcher()._finish(row, MessageStatus.FAILED, _("خطأ داخلي، اتسجل في الـlogs"))
     row.refresh_from_db()
     return row
 

@@ -20,6 +20,8 @@ urlpatterns = [
     path("", include("apps.obstetrics.urls")),
     path("", include("apps.center.urls")),
     path("", include("apps.results.urls")),
+    path("", include("apps.online.urls")),
+    path("", include("apps.recalls.urls")),
     path("", include("apps.ledger.urls")),
     path("", include("apps.treasury.urls")),
     path("", include("apps.theatre.urls")),

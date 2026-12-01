@@ -121,10 +121,17 @@ class Event(models.TextChoices):
     REPLY_CONFIRMED = "reply_confirmed", _("رد: الميعاد اتأكد")
     CONTRACEPTION_DUE = "contraception_due", _("ميعاد تغيير وسيلة منع الحمل")
     SCREENING_DUE = "screening_due", _("ميعاد مسحة عنق الرحم")
+    PATIENT_LINK = "patient_link", _("لينك المريض")
+    RECALL = "recall", _("حملة تذكير")
+    SYSTEM = "system", _("رد آلي")
     TEST = "test", _("تجربة")
 
 
-TEMPLATE_EVENTS = [c for c in Event.choices if c[0] != Event.TEST]
+# Events whose text is not a clinic template: a test, an automatic reply (a booking code, the WhatsApp booking
+# assistant: text written for that moment, `context["body"]`), a recall campaign (its own text,
+# `context["template_body"]`).
+FREE_TEXT_EVENTS = (Event.TEST, Event.SYSTEM)
+TEMPLATE_EVENTS = [c for c in Event.choices if c[0] not in (Event.TEST, Event.SYSTEM, Event.RECALL)]
 
 
 class TemplateChannel(models.TextChoices):
@@ -239,7 +246,10 @@ class ScheduledMessage(TenantScopedModel):
 
     @property
     def can_retry(self):
-        return self.status in (MessageStatus.FAILED, MessageStatus.SKIPPED) and self.event != Event.TEST
+        return self.status in (MessageStatus.FAILED, MessageStatus.SKIPPED) and self.event not in (
+            Event.TEST,
+            Event.SYSTEM,
+        )
 
     @property
     def can_cancel(self):
@@ -265,6 +275,7 @@ class ReplyAction(models.TextChoices):
     WAITLIST_BOOKED = "waitlist_booked", _("قبل الميعاد الفاضي واتحجز")
     WAITLIST_DECLINED = "waitlist_declined", _("رفض الميعاد الفاضي")
     TOO_LATE = "too_late", _("رد متأخر")
+    BOT = "bot", _("رد عليه مساعد الحجز")
 
 
 class InboundMessage(TenantScopedModel):

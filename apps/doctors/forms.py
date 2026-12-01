@@ -111,7 +111,10 @@ class ScheduleExceptionForm(forms.ModelForm):
 class VisitTypeForm(forms.ModelForm):
     class Meta:
         model = VisitType
-        fields = ["name_ar", "duration_minutes", "price", "is_followup", "free_followup_days", "color", "is_active"]
+        fields = [
+            "name_ar", "duration_minutes", "price", "is_followup", "free_followup_days", "color", "is_active",
+            "bookable_online",
+        ]  # fmt: skip
         widgets = {"color": forms.TextInput(attrs={"type": "color"})}
 
 

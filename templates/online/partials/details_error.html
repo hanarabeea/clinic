@@ -1,0 +1,2 @@
+{% load i18n %}
+<p class="notice notice-danger" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}<span>{% if error %}{{ error }}{% else %}{% for name, errs in form.errors.items %}{{ errs|join:" " }} {% endfor %}{% endif %}</span></p>

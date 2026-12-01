@@ -1227,3 +1227,45 @@ gotchas and conventions introduced in that phase.
   dates, reminders once per date, cycles and dating, cross-clinic 404 / reception 403, merge).
 - Local gotcha: after the machine sleeps the embedded Postgres on 54339 may be gone and `runserver` hangs at start:
   `.venv/Scripts/python scripts/devdb.py start`.
+
+## Patients on their own notes (Phase 26, 2026-12-01)
+- Plan 15 §4.1-4.4. New apps `apps/online` (booking page, WhatsApp code, booking assistant, patient link) and
+  `apps/recalls`. **All of `online` is off until the owner switches it on** (Settings → "الحجز الأونلاين",
+  `online:settings`, settings.manage: `OnlineSettings.booking_enabled / bot_enabled / links_enabled`, days ahead,
+  notice hours, how long before a booking the patient may still change it, link lifetime, results on the link).
+  A visit type is offered to patients only with `VisitType.bookable_online` (ticked on the same screen).
+- Same booking engine: `online.services.choices(vt, day)` = `scheduling.free_slots` / `queue_availability` with the
+  clinic's notice and horizon; a choice is a key (`s:<UTC iso>` or `q:<date>:<period id>`) that is **always looked up
+  again** (`find_choice`) before booking (`book_choice` → `scheduling.services.book`, `by=None`, source
+  online / whatsapp). Cancel / move from the link go through `scheduling.cancel / reschedule` (messages as usual).
+- Booking page (public, no sign-in, `/book/<org slug>/`, 404 when off; `X-Robots-Tag: noindex`, `no-store`, rate limit
+  per address): type → days → times + name / phone / gender / consent → `request_code` (6 digits on WhatsApp, 10 min,
+  5 tries, 3 per phone and 10 per address per hour, stored as an HMAC of phone + code) → `confirm_code` (a wrong try is
+  committed before the error) → `patient_for` (an active file with that phone **and** the same first two names,
+  `normalize_arabic`; else a new file: families share numbers) → the booking + the usual confirmation.
+- **Automatic replies** = new event `SYSTEM` (`notifications.services.send_text(org, phone=, body=, key=, secret=)`):
+  an outbox row sent at once on commit through `dispatcher.send_now` (which now **claims the row**: PENDING → SENDING
+  by a conditional update, so the scheduler can't send it twice). No consent / quiet-hours check (the person just asked).
+  **Secrets never stay in the database**: `context["secret_keys"]` names context values that `dispatcher.scrub()` masks
+  in the stored text, context and delivery log right after sending (the code, the patient-link URL); such rows are
+  not retried.
+- Booking assistant (`online/bot.py`): `record_inbound` gives a message to `bot.handle` first (an open `BotSession`
+  for that number, or a whole-message trigger like "احجز"), else to `replies.handle` (so a "1" outside a conversation
+  is still a confirmation). Unknown number → the booking page link; several files on the number → "for whom?"; one
+  visit type → straight to the times; 6 numbered times per page, "0" = more, "خروج" ends; 30 minutes idle ends it.
+  Messages it answered get `ReplyAction.BOT` and are handled (never in the inbox). Booking there sets consent.
+- Patient link: `PatientLink` (token only as an HMAC, `issue_link` revokes the earlier ones). Staff: patient page →
+  "ابعت لينك المريض" (appointment.book, needs consent; event `PATIENT_LINK`, template variable `{patient_link}`, seeded
+  in `LATER_EVENTS`) / "وقّف اللينك". Public `/p/<token>/`: coming bookings (cancel / move while `can_change`), final
+  prescriptions as PDF (audited), invoices, results when `show_results`. Unknown / revoked / expired / merged / links
+  off → the same 404 "link ended" page. Template filters for patient pages: `|weekday` ("السبت 3 يناير") and
+  `|clock_ar` ("9:00 ص").
+- Recalls (`recalls/services.py`, side menu "حملات التذكير", new permission **`recall.send`**: reception / doctor,
+  migration `recalls/0002`): lists follow-up due (within 7 days or overdue), cervical screening due, contraception to
+  change within 30 days, 5-8 weeks after a birth with no visit since, not seen for a year (the three OB/GYN lists only
+  in OB/GYN clinics). Anyone with a booking ahead, or recalled for the same list in the last 30 days, is left out.
+  Preview → tick → the clinic's own text (validated `{variables}`) → one `RECALL` row each (WhatsApp, rendered at send
+  time from `context["template_body"]`, quiet hours applied), at most 300 at once; patients without consent are shown
+  but can't be ticked. `RecallCampaign` + `RecallRecipient` keep who got what.
+- `MERGE_MOVES` gained `online.PatientLink`, `online.BotSession`, `recalls.RecallRecipient`.
+- Tests: `tests/test_phase26.py`. Not built: online payment (4.5), the official WhatsApp Cloud API (4.6).

@@ -65,6 +65,9 @@ MERGE_MOVES = [
     ("patients", "PastHistoryItem"),
     ("results", "LabResult"),
     ("obstetrics", "FertilityCycle"),
+    ("online", "PatientLink"),
+    ("online", "BotSession"),
+    ("recalls", "RecallRecipient"),
 ]
 
 
