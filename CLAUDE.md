@@ -1529,3 +1529,37 @@ gotchas and conventions introduced in that phase.
   "80,00"); unit prices use `floatformat:"-4u"`. Fixed in the patient invoice / receipt PDFs and the item card too.
 - Tests: `tests/test_phase36.py` (reuses `test_inventory`'s fixtures by assignment).
 - Not in this phase: issuing or counting in packs (always the base unit), supplier price lists, e-mailing the order.
+
+## Fixed assets notes (Phase 37, 2026-12-03)
+- Plan 17 D. New app `apps/assets`: `AssetSettings` (one per clinic: `auto_depreciate`, `last_number`; **also the lock
+  row**, taken `select_for_update` by every register / run / disposal), `FixedAsset` (`FA-00001`; `account` = its cost
+  account, a leaf under the group of `fixed_medical_equipment` = its kind, `services.asset_accounts`; `cost_center`
+  carries its depreciation; cost, salvage, `useful_life_months`, `in_service_on`, `opening_accumulated` /
+  `opening_through`, `purchase_line`, status active / disposed / cancelled), `DepreciationRun` (`DEP-YYYY-MM`, one posted
+  per month by a partial unique) + `DepreciationLine`. History on all; nothing deleted; admin is read-only.
+- **Straight line by month, full month from the month in service, never stored as a plan**: `target(asset, n)` = what
+  it should have accumulated after n months (opening figure spread over the rest of the life, last month exactly
+  cost - salvage); a month posts `target - accumulated`, so a late month, a reversed month or a late registration
+  catches up by itself. `accumulated` = opening + posted lines (zero once it left). `schedule()` is for reading.
+- Chart: new `asset_disposal` (420102, revenue: gain credit / loss debit, with the asset's cost center);
+  **`accumulated_depreciation` is now a control account** (no manual entries / free vouchers). `verify` checks it equals
+  `-expected_accumulated(org)`, every asset / run document (`opening`, `cancel`, run "" / `cancel`, `dispose:k` /
+  `undo:k` per disposal count) and gaps in asset numbers.
+- Entries: `register` (asset the clinic had) Dr cost account / Cr accumulated (opening) / Cr `opening_balances`
+  (default opening = the straight line to the end of last month when in service before this month);
+  `register_from_purchase(line, count=)` posts nothing (the invoice did), splits `line.cost` with `allocate`; `run_month`
+  one entry dated the month's end, Dr depreciation per cost center / Cr accumulated, only finished months, in order;
+  `reverse_run` latest only; `dispose` posts the catch-up months + takes cost and all accumulated off + proceeds into a
+  treasury + gain / loss (`event=dispose:<n>`); `undo_disposal` (`undo:<n>`, refused once a later month was posted);
+  `cancel` before any posted month (reverses the opening). A purchase invoice / return refuses a line still in the
+  register (`purchasing.services._in_asset_register`).
+- Scheduler job `asset_depreciation` (6 h) → `run_all()` for clinics with `auto_depreciate`; a closed month stops there
+  (logged, the screen shows it waiting).
+- Screens `/assets/` (side menu "الأصول الثابتة", work screen possible): register (+ Excel, books-vs-register totals,
+  unregistered asset purchases), `assets:new`, `assets:from_purchase` (also linked from the purchase invoice page),
+  asset card (schedule, dispose, undo, edit name / place / serial, cancel), `assets:runs` (waiting months + preview,
+  history, auto switch), `assets:run`. Permissions `asset.view` / `asset.manage` (FINANCE: owner + accountant;
+  migration `assets/0002` for existing accountant roles, `test_roles.added_later` knows it).
+- Assumptions written down: full-month convention; no change of life / salvage after depreciation started (cancel and
+  register again before the first month); the clinic confirms its asset kinds in the chart (add leaves under 1201).
+- Tests: `tests/test_phase37.py`.

@@ -1,0 +1,5 @@
+{% load i18n %}
+<nav class="tabs">
+  <a href="{% url 'assets:list' %}" class="tab {% if tab == 'register' %}is-active{% endif %}">{% translate "سجل الأصول" %}</a>
+  <a href="{% url 'assets:runs' %}" class="tab {% if tab == 'runs' %}is-active{% endif %}">{% translate "الإهلاك الشهري" %}</a>
+</nav>

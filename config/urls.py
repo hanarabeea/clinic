@@ -32,6 +32,7 @@ urlpatterns = [
     path("", include("apps.invoicing.urls")),
     path("", include("apps.purchasing.urls")),
     path("", include("apps.inventory.urls")),
+    path("", include("apps.assets.urls")),
     path("activity/", include("apps.audit.urls")),
     path("django-admin/", admin.site.urls),
 ]

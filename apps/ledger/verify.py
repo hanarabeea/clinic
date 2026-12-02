@@ -100,6 +100,32 @@ def _documents(org):
         SupplierPayment.objects.filter(organization=org, status=DocStatus.CANCELLED),
         ("purchasing.supplierpayment", "cancel"),
     )
+    yield from _asset_documents(org)
+
+
+def _asset_documents(org):
+    """Fixed assets: an asset the clinic already had posts its opening; a purchased one posted nothing (its invoice
+    did). Each depreciation month has its entry, a reversed one its reversal; the k-th disposal of an asset posts
+    `dispose:k` and, when it was undone, `undo:k`."""
+    from django.db.models import Max as _Max
+
+    from apps.assets.models import AssetStatus, DepreciationRun, FixedAsset, RunStatus
+
+    assets = FixedAsset.objects.filter(organization=org)
+    yield "الأصول الثابتة (رصيد افتتاحي)", assets.filter(purchase_line__isnull=True), ("assets.fixedasset", "opening")
+    yield (
+        "أصول ملغية من غير عكس",
+        assets.filter(purchase_line__isnull=True, status=AssetStatus.CANCELLED),
+        ("assets.fixedasset", "cancel"),
+    )
+    runs = DepreciationRun.objects.filter(organization=org)
+    yield "شهور الإهلاك", runs, "assets.depreciationrun"
+    yield "إهلاك معكوس من غير قيد عكس", runs.filter(status=RunStatus.REVERSED), ("assets.depreciationrun", "cancel")
+    most = assets.aggregate(m=_Max("disposal_no"))["m"] or 0
+    for k in range(1, most + 1):
+        yield f"بيع / تكهين أصول (مرة {k})", assets.filter(disposal_no__gte=k), ("assets.fixedasset", f"dispose:{k}")
+        undone = assets.filter(disposal_no__gt=k) | assets.filter(disposal_no=k).exclude(status=AssetStatus.DISPOSED)
+        yield f"رجوع عن بيع أصول (مرة {k})", undone, ("assets.fixedasset", f"undo:{k}")
 
 
 def check_documents(org):
@@ -194,6 +220,10 @@ def check_subledgers(org):
 
     applied = Invoice.objects.filter(organization=org).aggregate(s=Sum("deposit_applied"))["s"] or ZERO
     yield from expect("patient_deposits", taken - applied, "مقدمات المرضى")
+    from apps.assets import services as assets
+
+    # accumulated depreciation is credit-normal on an asset account: the books show it negative
+    yield from expect("accumulated_depreciation", -assets.expected_accumulated(org), "إهلاك الأصول اللي في الخدمة")
 
 
 # --- 4. numbering and closed months ------------------------------------------------------------------------------
@@ -223,6 +253,9 @@ def check_numbering(org):
     yield from _gaps(SupplierPayment.objects.filter(organization=org), ["fiscal_year_id"], "مدفوعات الموردين")
     yield from _gaps(PurchaseOrder.objects.filter(organization=org), ["fiscal_year_id"], "أوامر الشراء")
     yield from _gaps(StockDoc.objects.filter(organization=org), ["fiscal_year_id", "kind"], "مستندات المخزن")
+    from apps.assets.models import FixedAsset
+
+    yield from _gaps(FixedAsset.objects.filter(organization=org), ["organization_id"], "الأصول الثابتة")
     late = posted.filter(
         period__status=PeriodStatus.CLOSED, period__closed_at__isnull=False, posted_at__gt=F("period__closed_at")
     ).values_list("number", flat=True)[:50]

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ run.label }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a href="{% url 'assets:runs' %}" class="btn-icon" aria-label="{% translate 'رجوع للإهلاك الشهري' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1><span class="num" dir="ltr">{{ run.label }}</span>{% if run.status == 'reversed' %} <span class="badge">{% translate "اتعكس" %}</span>{% endif %}</h1>
+    <p class="page-sub">{% if run.automatic %}{% translate "رحّله البرنامج" %}{% else %}{{ run.created_by.get_full_name|default:run.created_by.username }}{% endif %}{% if entry %}، {% translate "قيد" %} <span class="num" dir="ltr">{{ entry.number }}</span>{% endif %}{% if reversal %}، {% translate "قيد العكس" %} <span class="num" dir="ltr">{{ reversal.number }}</span>{% endif %}</p>
+  </div>
+  <span class="ms-auto"></span>
+  {% if can.asset_manage and run.status == 'posted' and is_latest %}
+  <form method="post" action="{% url 'assets:run_reverse' run.pk %}">{% csrf_token %}
+    <button class="btn-danger">{% icon "arrow-u-up-left" "size-4" %}{% translate "اعكس الشهر ده" %}</button></form>
+  {% endif %}
+</div>
+
+<div class="card overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "الأصل" %}</th><th>{% translate "القسم" %}</th><th class="text-end!">{% translate "الإهلاك" %}</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+      <tr><td><a class="hover:text-brand" href="{% url 'assets:asset' line.asset.pk %}"><span class="num" dir="ltr">{{ line.asset.label }}</span> {{ line.asset.name }}</a></td><td class="text-sm">{{ line.asset.cost_center.name_ar }}</td><td class="num text-end" dir="ltr">{{ line.amount|money0 }}</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr class="border-t border-stone-300 bg-stone-50 font-bold"><td class="px-3 py-2" colspan="2">{% translate "الإجمالي" %}</td><td class="num px-3 py-2 text-end" dir="ltr">{{ run.total|money0 }}</td></tr></tfoot>
+  </table>
+</div>
+{% endblock %}

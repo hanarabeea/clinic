@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ asset.label }} {{ asset.name }}{% endblock %}
+{% block content %}
+{% comment %}One asset: what it cost, what was depreciated, what it is worth on the books, the plan month by month (the
+months already posted ticked), and, for the accountant, selling or scrapping it. Amounts never change here: a
+mistake is cancelled (before any month was posted) or the disposal is undone.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'assets:list' %}" class="btn-icon" aria-label="{% translate 'رجوع للأصول' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1><span class="num" dir="ltr">{{ asset.label }}</span> {{ asset.name }}
+      {% if asset.status == 'disposed' %}<span class="badge">{{ asset.get_disposal_kind_display }}</span>{% elif asset.status == 'cancelled' %}<span class="badge bg-red-50 text-red-800">{{ asset.get_status_display }}</span>{% endif %}</h1>
+    <p class="page-sub">{{ asset.account.name_ar }}، {{ asset.cost_center.name_ar }}{% if asset.location %}، {{ asset.location }}{% endif %}</p>
+  </div>
+</div>
+{% if error %}<p class="notice notice-danger mb-4 font-semibold" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}{{ error }}</p>{% endif %}
+
+<div class="stat-strip mb-4">
+  <div class="stat"><div class="stat-label">{% translate "التكلفة" %}</div><div class="stat-value" dir="ltr">{{ asset.cost|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "الإهلاك المتراكم" %}</div><div class="stat-value" dir="ltr">{{ accumulated|money0 }}</div></div>
+  <div class="stat bg-brand-soft"><div class="stat-label text-brand">{% translate "القيمة الدفترية" %}</div><div class="stat-value font-bold text-brand" dir="ltr">{{ value|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "إهلاك الشهر" %}</div><div class="stat-value" dir="ltr">{{ monthly|money0 }}</div></div>
+</div>
+
+<div class="mb-6 grid items-start gap-4 lg:grid-cols-2">
+  <div class="card p-4 sm:p-5">
+    <h2 class="section-title">{% translate "البيانات" %}</h2>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+      <dt class="text-stone-600">{% translate "تاريخ الشراء" %}</dt><dd>{{ asset.acquired_on|day }}</dd>
+      <dt class="text-stone-600">{% translate "بدأ يشتغل" %}</dt><dd>{{ asset.in_service_on|day }}</dd>
+      <dt class="text-stone-600">{% translate "العمر" %}</dt><dd><span class="num" dir="ltr">{{ asset.useful_life_months }}</span> {% translate "شهر" %}</dd>
+      {% if asset.salvage_value %}<dt class="text-stone-600">{% translate "قيمة الخردة" %}</dt><dd class="num" dir="ltr">{{ asset.salvage_value|money0 }}</dd>{% endif %}
+      {% if asset.opening_through %}<dt class="text-stone-600">{% translate "إهلاك قبل البرنامج" %}</dt><dd><span class="num" dir="ltr">{{ asset.opening_accumulated|money0 }}</span> {% translate "لحد" %} {{ asset.opening_through|day }}</dd>{% endif %}
+      {% if asset.serial_number %}<dt class="text-stone-600">{% translate "الرقم المسلسل" %}</dt><dd class="num" dir="ltr">{{ asset.serial_number }}</dd>{% endif %}
+      {% if asset.supplier %}<dt class="text-stone-600">{% translate "المورد" %}</dt><dd>{{ asset.supplier.name }}</dd>{% endif %}
+      {% if asset.purchase_line %}<dt class="text-stone-600">{% translate "الفاتورة" %}</dt><dd>{% if can.purchase_view %}<a class="link num" dir="ltr" href="{% url 'purchasing:invoice' asset.purchase_line.invoice_id %}">{{ asset.purchase_line.invoice.label }}</a>{% else %}<span class="num" dir="ltr">{{ asset.purchase_line.invoice.label }}</span>{% endif %}</dd>{% endif %}
+      {% if asset.notes %}<dt class="text-stone-600">{% translate "ملاحظات" %}</dt><dd>{{ asset.notes }}</dd>{% endif %}
+      {% if asset.status == 'disposed' %}
+      <dt class="text-stone-600">{{ asset.get_disposal_kind_display }}</dt>
+      <dd>{{ asset.disposed_on|day }}{% if asset.proceeds %}، <span class="num" dir="ltr">{{ asset.proceeds|money0 }}</span> {% translate "في" %} {{ asset.disposal_treasury.name }}{% endif %}، {{ asset.disposal_reason }}</dd>
+      {% endif %}
+      {% if asset.status == 'cancelled' %}<dt class="text-stone-600">{% translate "سبب الإلغاء" %}</dt><dd>{{ asset.cancel_reason }}</dd>{% endif %}
+    </dl>
+  </div>
+
+  {% if can.asset_manage %}
+  <div class="space-y-4">
+    {% if asset.status == 'active' %}
+    <form method="post" action="{% url 'assets:dispose' asset.pk %}" class="card space-y-3 p-4 sm:p-5">
+      {% csrf_token %}
+      <h2 class="section-title mb-0!">{% translate "اتباع أو اتكهّن" %}</h2>
+      <p class="text-xs text-stone-600">{% translate "الشهور اللي لسه ما اترحّلتش لحد شهر البيع بتترحّل معاه، والفرق بين اللي اتباع بيه والقيمة الدفترية مكسب أو خسارة." %}</p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="form-field"><label for="d-kind">{% translate "إيه اللي حصل" %}</label>
+          <select id="d-kind" name="kind" class="input">{% for value, label in kinds %}<option value="{{ value }}" {% if post.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="d-date">{% translate "التاريخ" %}</label><input id="d-date" type="date" name="date" class="input" value="{% if post.date %}{{ post.date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}"></div>
+        <div class="form-field"><label for="d-proceeds">{% translate "اتباع بكام" %}</label><input id="d-proceeds" name="proceeds" class="input text-end" inputmode="decimal" dir="ltr" value="{{ post.proceeds }}" placeholder="0"></div>
+        <div class="form-field"><label for="d-treasury">{% translate "الفلوس دخلت" %}</label>
+          <select id="d-treasury" name="treasury" class="input"><option value="">-</option>{% for t in treasuries %}<option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == post.treasury %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></div>
+      </div>
+      <input name="reason" class="input" maxlength="200" value="{{ post.reason }}" placeholder="{% translate 'السبب أو لمين اتباع' %}" aria-label="{% translate 'السبب' %}">
+      <button class="btn-secondary">{% translate "سجّل" %}</button>
+    </form>
+    {% elif asset.status == 'disposed' %}
+    <form method="post" action="{% url 'assets:undo_disposal' asset.pk %}" class="card space-y-2 p-4 sm:p-5">
+      {% csrf_token %}
+      <h2 class="section-title mb-0!">{% translate "رجوع عن البيع" %}</h2>
+      <p class="text-xs text-stone-600">{% translate "لو اتسجل بالغلط: القيد بيتعكس والأصل يرجع في الخدمة." %}</p>
+      <button class="btn-secondary">{% icon "arrow-u-up-left" "size-4" %}{% translate "رجّعه في الخدمة" %}</button>
+    </form>
+    {% endif %}
+    {% if asset.status != 'cancelled' %}
+    <details class="card p-4 sm:p-5">
+      <summary class="cursor-pointer font-semibold">{% translate "تعديل الاسم والمكان" %}</summary>
+      <form method="post" action="{% url 'assets:edit' asset.pk %}" class="mt-3 grid gap-3 sm:grid-cols-2">
+        {% csrf_token %}
+        <div class="form-field sm:col-span-2"><label for="e-name">{% translate "الأصل" %}</label><input id="e-name" name="name" class="input" maxlength="150" value="{{ asset.name }}"></div>
+        <div class="form-field"><label for="e-location">{% translate "مكانه" %}</label><input id="e-location" name="location" class="input" maxlength="100" value="{{ asset.location }}"></div>
+        <div class="form-field"><label for="e-serial">{% translate "الرقم المسلسل" %}</label><input id="e-serial" name="serial_number" class="input" maxlength="80" dir="ltr" value="{{ asset.serial_number }}"></div>
+        <div class="form-field sm:col-span-2"><label for="e-notes">{% translate "ملاحظات" %}</label><input id="e-notes" name="notes" class="input" maxlength="300" value="{{ asset.notes }}"></div>
+        <div><button class="btn-secondary">{% translate "حفظ" %}</button></div>
+      </form>
+    </details>
+    {% endif %}
+    {% if can_cancel %}
+    <form method="post" action="{% url 'assets:cancel' asset.pk %}" class="card space-y-2 p-4 sm:p-5">
+      {% csrf_token %}
+      <h2 class="section-title mb-0!">{% translate "إلغاء الأصل" %}</h2>
+      <p class="text-xs text-stone-600">{% translate "للأصل اللي اتسجل بالغلط، قبل ما يترحّل عليه إهلاك. قيده الافتتاحي بيتعكس." %}</p>
+      <input name="reason" class="input" maxlength="200" placeholder="{% translate 'السبب' %}" aria-label="{% translate 'سبب الإلغاء' %}" required>
+      <button class="btn-danger">{% translate "الغي" %}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% if schedule %}
+<h2 class="section-title">{% translate "جدول الإهلاك" %}</h2>
+<div class="card mb-6 max-h-[32rem] max-w-3xl overflow-auto">
+  <table class="data-table">
+    <thead class="sticky top-0 bg-white">
+      <tr>
+        <th>{% translate "الشهر" %}</th>
+        <th class="text-end!">{% translate "الإهلاك" %}</th>
+        <th class="text-end!">{% translate "المتراكم" %}</th>
+        <th class="text-end!">{% translate "القيمة الدفترية" %}</th>
+        <th class="w-28"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in schedule %}
+      <tr class="{% if m.posted %}text-stone-500{% endif %}">
+        <td class="num" dir="ltr">{{ m.month|date:"m/Y" }}</td>
+        <td class="num text-end" dir="ltr">{{ m.amount|money }}</td>
+        <td class="num text-end" dir="ltr">{{ m.accumulated|money }}</td>
+        <td class="num text-end" dir="ltr">{{ m.book_value|money0 }}</td>
+        <td>{% if m.posted %}<span class="inline-flex items-center gap-1 text-xs">{% icon "check" "size-3.5" %}{% translate "اترحّل" %}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

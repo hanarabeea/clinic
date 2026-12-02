@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "تسجيل أصل من فاتورة" %}{% endblock %}
+{% block content %}
+{% comment %}What one purchase-invoice line bought. Several pieces on one line (3 beds) become as many assets, the
+line's cost shared to the piaster. Nothing is posted: the invoice already put the cost on the asset account.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'purchasing:invoice' line.invoice_id %}" class="btn-icon" aria-label="{% translate 'رجوع للفاتورة' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1>{% translate "تسجيل أصل من فاتورة مشتريات" %}</h1>
+    <p class="page-sub">{{ line.invoice.supplier.name }}، <span class="num" dir="ltr">{{ line.invoice.label }}</span>، {{ line.invoice.date|day }}</p>
+  </div>
+</div>
+{% if error %}<p class="notice notice-danger mb-4 font-semibold" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}{{ error }}</p>{% endif %}
+
+<div class="card mb-4 flex flex-wrap items-center gap-x-6 gap-y-1 p-4 text-sm">
+  <span class="font-semibold">{{ line.description }}</span>
+  <span>{{ line.account.name_ar }}</span>
+  <span>{% translate "الكمية" %} <b class="num" dir="ltr">{{ line.quantity|floatformat:"-3" }}</b></span>
+  <span>{% translate "التكلفة" %} <b class="num" dir="ltr">{{ line.cost|money0 }}</b></span>
+</div>
+
+<form method="post" class="max-w-4xl space-y-4" novalidate>
+  {% csrf_token %}
+  <div class="card grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
+    <div class="form-field sm:col-span-2"><label for="p-name">{% translate "الاسم" %}</label><input id="p-name" name="name" class="input" maxlength="140" value="{{ values.name }}" required></div>
+    <div class="form-field"><label for="p-count">{% translate "عدد القطع" %}</label><input id="p-count" name="count" class="input text-end" inputmode="numeric" dir="ltr" value="{{ values.count }}">
+      <p class="text-xs text-stone-600">{% translate "كل قطعة أصل لوحدها، والتكلفة بتتقسم عليهم." %}</p></div>
+    <div class="form-field">
+      <label for="p-center">{% translate "القسم" %}</label>
+      <select id="p-center" name="cost_center" class="input" required>
+        <option value="">{% translate "اختار القسم" %}</option>
+        {% for c in centers %}<option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == values.cost_center %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field"><label for="p-life">{% translate "العمر بالشهور" %}</label><input id="p-life" name="useful_life_months" class="input text-end" inputmode="numeric" dir="ltr" value="{{ values.useful_life_months }}" placeholder="60" required></div>
+    <div class="form-field"><label for="p-salvage">{% translate "قيمة الخردة (للقطعة)" %}</label><input id="p-salvage" name="salvage_value" class="input text-end" inputmode="decimal" dir="ltr" value="{{ values.salvage_value }}" placeholder="0"></div>
+    <div class="form-field"><label for="p-service">{% translate "بدأ يشتغل" %}</label><input id="p-service" type="date" name="in_service_on" class="input" value="{{ values.in_service_on }}" required></div>
+    <div class="form-field"><label for="p-location">{% translate "مكانه" %}</label><input id="p-location" name="location" class="input" maxlength="100" value="{{ values.location }}"></div>
+    <div class="form-field"><label for="p-serials">{% translate "الأرقام المسلسلة" %}</label><input id="p-serials" name="serials" class="input" dir="ltr" value="{{ values.serials }}" placeholder="A1, A2, A3"></div>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="ms-auto"></span>
+    <a href="{% url 'purchasing:invoice' line.invoice_id %}" class="btn-ghost">{% translate "إلغاء" %}</a>
+    <button type="submit" class="btn-primary min-h-10 px-6">{% translate "سجّل" %}</button>
+  </div>
+</form>
+{% endblock %}

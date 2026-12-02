@@ -29,6 +29,7 @@ from .models import (
     DocStatus,
     PayMethod,
     PurchaseInvoice,
+    PurchaseLine,
     PurchaseSettings,
     Supplier,
     SupplierPayment,
@@ -184,6 +185,7 @@ def invoice_detail(request, pk):
     for line in lines:
         line.returned_qty = done.get(line.pk, 0)
         line.left_qty = line.quantity - line.returned_qty
+    _mark_assets(request, invoice, lines)
     ctx = {
         "invoice": invoice,
         "lines": lines,
@@ -197,6 +199,26 @@ def invoice_detail(request, pk):
         "tab": "invoices",
     }
     return render(request, "purchasing/invoice.html", ctx)
+
+
+def _mark_assets(request, invoice, lines):
+    """Lines on a fixed-asset account: `asset_state` "registered" (in the register) or "waiting" (not yet)."""
+    if not has_perm(request.membership, "asset.view") or invoice.is_cancelled:
+        return
+    from apps.assets import services as assets
+    from apps.assets.models import AssetStatus
+
+    kinds = {a.pk for a in assets.asset_accounts(request.organization)}
+    on_assets = [line for line in lines if line.account_id in kinds and not line.item_id]
+    if not on_assets:
+        return
+    registered = set(
+        PurchaseLine.objects.filter(
+            pk__in=[line.pk for line in on_assets], assets__status__in=[AssetStatus.ACTIVE, AssetStatus.DISPOSED]
+        ).values_list("pk", flat=True)
+    )
+    for line in on_assets:
+        line.asset_state = "registered" if line.pk in registered else "waiting"
 
 
 @require_perm("purchase.view")

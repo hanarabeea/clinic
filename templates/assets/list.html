@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "الأصول الثابتة" %}{% endblock %}
+{% block content %}
+{% comment %}The register: what the center owns for years, its cost, what was depreciated and what it is worth on the
+books today. Next to the register's own totals, the books' figures: a difference is either a purchase on an asset
+account not registered yet (listed under it) or an entry someone made by hand.{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "الأصول الثابتة" %}</h1>
+    <p class="page-sub">{% translate "الأجهزة والفرش والمعدات. الإهلاك قسط ثابت كل شهر، من الشهر اللي بدأ يشتغل فيه." %}</p>
+  </div>
+  <span class="ms-auto"></span>
+  <a href="{% url 'assets:list' %}?format=xlsx" class="btn-ghost">{% icon "table" "size-4" %}Excel</a>
+  {% if can.asset_manage %}<a href="{% url 'assets:new' %}" class="btn-primary">{% icon "plus" "size-4" %}{% translate "تسجيل أصل" %}</a>{% endif %}
+</div>
+{% include "assets/partials/tabs.html" %}
+
+{% if due %}
+<p class="notice notice-warn mb-3">{% icon "clock" "size-5 shrink-0" %}<span>{% blocktranslate count n=due|length %}فيه شهر إهلاك مستني يترحّل.{% plural %}فيه {{ n }} شهور إهلاك مستنية تترحّل.{% endblocktranslate %}</span>
+  <a href="{% url 'assets:runs' %}" class="btn-secondary ms-auto shrink-0 text-xs">{% translate "الإهلاك الشهري" %}</a></p>
+{% endif %}
+{% if unregistered %}
+<div class="notice notice-info mb-3">{% icon "info" "size-5 shrink-0" %}
+  <div class="min-w-0 flex-1">
+    <p>{% translate "مشتريات على حساب أصول لسه ما اتسجلتش في السجل (من غير تسجيل مالهاش إهلاك):" %}</p>
+    <ul class="mt-1 space-y-1">
+      {% for line in unregistered %}
+      <li class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ line.description }}</span>
+        <span class="text-xs text-stone-600">{{ line.invoice.supplier.name }}، <span class="num" dir="ltr">{{ line.invoice.label }}</span>، <span class="num" dir="ltr">{{ line.cost|money0 }}</span></span>
+        {% if can.asset_manage %}<a class="link text-xs" href="{% url 'assets:from_purchase' line.pk %}">{% translate "سجّلها كأصل" %}</a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+
+<div class="stat-strip mb-4">
+  <div class="stat"><div class="stat-label">{% translate "تكلفة اللي في الخدمة" %}</div><div class="stat-value" dir="ltr">{{ totals.cost|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "الإهلاك المتراكم" %}</div><div class="stat-value" dir="ltr">{{ totals.accumulated|money0 }}</div></div>
+  <div class="stat bg-brand-soft"><div class="stat-label text-brand">{% translate "القيمة الدفترية" %}</div><div class="stat-value font-bold text-brand" dir="ltr">{{ totals.book_value|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "حسابات الأصول في الدفاتر" %}</div><div class="stat-value" dir="ltr">{{ totals.books_cost|money0 }}</div>
+    {% if totals.unregistered %}<div class="text-xs text-amber-900">{% translate "منها مش في السجل" %} <span class="num" dir="ltr">{{ totals.unregistered|money0 }}</span></div>{% endif %}</div>
+</div>
+
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <nav class="segmented" aria-label="{% translate 'الحالة' %}">
+    <a href="?status=active" class="{% if show == 'active' %}is-active{% endif %}">{% translate "في الخدمة" %}</a>
+    <a href="?status=disposed" class="{% if show == 'disposed' %}is-active{% endif %}">{% translate "اتباع / اتكهّن" %}</a>
+    <a href="?status=all" class="{% if show == 'all' %}is-active{% endif %}">{% translate "الكل" %}</a>
+  </nav>
+  <form method="get" class="flex max-w-sm flex-1 gap-2">
+    <input type="hidden" name="status" value="{{ show }}">
+    <input type="search" name="q" value="{{ q }}" class="input h-9 py-0" placeholder="{% translate 'الاسم أو المكان أو الرقم المسلسل' %}" aria-label="{% translate 'بحث في الأصول' %}">
+    <button class="btn-secondary min-h-9 px-3 py-0">{% translate "بحث" %}</button>
+  </form>
+</div>
+
+<div class="card overflow-x-auto">
+  <table class="data-table min-w-4xl">
+    <thead>
+      <tr>
+        <th class="w-24">{% translate "رقم" %}</th>
+        <th>{% translate "الأصل" %}</th>
+        <th>{% translate "القسم" %}</th>
+        <th class="text-end!">{% translate "التكلفة" %}</th>
+        <th class="text-end!">{% translate "الإهلاك المتراكم" %}</th>
+        <th class="text-end!">{% translate "القيمة الدفترية" %}</th>
+        <th class="text-end!">{% translate "في الشهر" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in rows %}
+      <tr class="{% if a.status != 'active' %}text-stone-500{% endif %}">
+        <td><a href="{% url 'assets:asset' a.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ a.label }}</a></td>
+        <td><a href="{% url 'assets:asset' a.pk %}" class="font-semibold hover:text-brand">{{ a.name }}</a>
+          <p class="text-xs text-stone-600">{{ a.account.name_ar }}{% if a.location %}، {{ a.location }}{% endif %}{% if a.serial_number %}، <span class="num" dir="ltr">{{ a.serial_number }}</span>{% endif %}</p>
+          {% if a.status != 'active' %}<span class="badge">{{ a.get_disposal_kind_display|default:a.get_status_display }}</span>{% endif %}</td>
+        <td class="text-sm">{{ a.cost_center.name_ar }}</td>
+        <td class="num text-end" dir="ltr">{{ a.cost|money0 }}</td>
+        <td class="num text-end" dir="ltr">{{ a.acc|money }}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ a.value|money }}</td>
+        <td class="num text-end text-stone-600" dir="ltr">{{ a.month_amount|money }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="py-10! text-center text-stone-600">{% translate "مفيش أصول هنا. سجّل الأجهزة والفرش اللي العيادة عندها، أو سجّل اللي اتشرى من فاتورة المشتريات بتاعته." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

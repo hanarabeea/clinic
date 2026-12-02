@@ -120,6 +120,8 @@ FINANCE = {
     "stock.approve_count",
     "report.statements",
     "books.verify",
+    "asset.view",
+    "asset.manage",
 }
 OWNER = ADMIN | DOCTOR | RECEPTION | FINANCE
 
@@ -206,6 +208,10 @@ PERMISSION_GROUPS = [
         ("cheque.manage", "الشيكات", "تسجيل شيك وارد أو صادر، صرفه وتحصيله وارتداده"),
         ("tax.manage", "أنواع الضرائب", "نسب الضرائب، هل ض.ق.م بتتخصم، وحد الخصم"),
     ]),
+    ("الأصول الثابتة", [
+        ("asset.view", "يشوف الأصول الثابتة", "سجل الأجهزة والفرش، قيمتها الدفترية، وشهور الإهلاك"),
+        ("asset.manage", "يسجّل الأصول والإهلاك", "يسجّل أصل، يرحّل أو يعكس إهلاك شهر، ويسجّل بيع أو تكهين أصل"),
+    ]),
     ("المخزن", [
         ("stock.view", "يشوف المخزن", "الأصناف وأرصدتها، كارت الصنف، الصرف والتحويل، الجرد"),
         ("stock.move", "يصرف ويحوّل ويضيف أصناف", "صرف من المخزن، تحويل بين مخزنين، رصيد افتتاحي، إضافة صنف أو مخزن"),
@@ -286,6 +292,7 @@ IMPLIES = {
     "purchase.order": {"purchase.view", "stock.view"},
     "supplier.pay": {"purchase.view", "treasury.view"},
     "tax.manage": {"purchase.view"},
+    "asset.manage": {"asset.view"},
     "cheque.manage": {"treasury.view"},
     "stock.move": {"stock.view"},
     "stock.count": {"stock.view"},

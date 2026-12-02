@@ -49,6 +49,8 @@ JOBS = [
     ("speech_boost", timedelta(hours=6), lambda now: _speech_boost()),
     # a visit whose invoice could not be made at the moment (see invoicing.sync_quietly) is put right here
     ("invoice_sync", timedelta(hours=1), lambda now: _invoice_sync()),
+    # a finished month's depreciation of the fixed assets, for clinics that leave it to the program
+    ("asset_depreciation", timedelta(hours=6), lambda now: _asset_depreciation()),
     # the nightly proof that the books are sound (owners are told when they are not)
     ("verify_books", timedelta(days=1), lambda now: _verify_books()),
     # OB/GYN clinics: a pregnancy that entered a milestone's window gets its message (once per milestone)
@@ -87,6 +89,12 @@ def _gyn_reminders(now):
     from apps.obstetrics import gyn
 
     gyn.notify_due(now)
+
+
+def _asset_depreciation():
+    from apps.assets import services as assets
+
+    assets.run_all()
 
 
 def _child_vaccines(now):

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "الإهلاك الشهري" %}{% endblock %}
+{% block content %}
+{% comment %}Depreciation is posted one finished month at a time, in order: one entry dated the month's last day
+(Dr depreciation per department, Cr accumulated depreciation). The program does it on the first of the month unless
+the clinic switched that off; a month posted late catches the earlier ones up. Only the latest month can be
+reversed.{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "الإهلاك الشهري" %}</h1>
+    <p class="page-sub">{% if last %}{% translate "آخر شهر اترحّل:" %} <span class="num" dir="ltr">{{ last.month|date:"m/Y" }}</span>{% else %}{% translate "لسه ما اترحّلش إهلاك." %}{% endif %}</p>
+  </div>
+</div>
+{% include "assets/partials/tabs.html" %}
+
+{% if due %}
+<div class="card mb-6 p-4 sm:p-5">
+  <div class="flex flex-wrap items-center gap-3">
+    <h2 class="section-title mb-0!">{% translate "مستني يترحّل" %}</h2>
+    <span class="text-sm text-stone-600">{% for m in due %}<span class="num" dir="ltr">{{ m|date:"m/Y" }}</span>{% if not forloop.last %}، {% endif %}{% endfor %}</span>
+    {% if can.asset_manage %}
+    <span class="ms-auto"></span>
+    <form method="post" action="{% url 'assets:run_post' %}">{% csrf_token %}<input type="hidden" name="month" value="{{ due.0|date:'Y-m-d' }}">
+      <button class="btn-primary">{% translate "رحّل" %} <span class="num" dir="ltr">{{ due.0|date:"m/Y" }}</span></button></form>
+    {% if due|length > 1 %}<form method="post" action="{% url 'assets:run_post' %}">{% csrf_token %}<input type="hidden" name="month" value="all">
+      <button class="btn-secondary">{% translate "رحّل كل الشهور" %}</button></form>{% endif %}
+    {% endif %}
+  </div>
+  <table class="data-table mt-3">
+    <thead><tr><th>{% translate "الأصل" %}</th><th>{% translate "القسم" %}</th><th class="text-end!">{% translate "إهلاك" %} <span class="num" dir="ltr">{{ due.0|date:"m/Y" }}</span></th></tr></thead>
+    <tbody>
+      {% for asset, amount in preview %}
+      <tr><td><a class="hover:text-brand" href="{% url 'assets:asset' asset.pk %}"><span class="num" dir="ltr">{{ asset.label }}</span> {{ asset.name }}</a></td><td class="text-sm">{{ asset.cost_center.name_ar }}</td><td class="num text-end" dir="ltr">{{ amount|money0 }}</td></tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr class="border-t border-stone-300 bg-stone-50 font-bold"><td class="px-3 py-2" colspan="2">{% translate "الإجمالي" %}</td><td class="num px-3 py-2 text-end" dir="ltr">{{ preview_total|money0 }}</td></tr></tfoot>
+  </table>
+</div>
+{% else %}
+<p class="notice notice-info mb-6">{% icon "check" "size-5 shrink-0" %}<span>{% translate "مفيش شهور مستنية. إهلاك الشهر ده بيترحّل بعد ما يخلص." %}</span></p>
+{% endif %}
+
+<h2 class="section-title">{% translate "الشهور اللي اترحّلت" %}</h2>
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table">
+    <tbody>
+      {% for run in history %}
+      <tr class="{% if run.status == 'reversed' %}text-stone-500 line-through{% endif %}">
+        <td class="w-40"><a href="{% url 'assets:run' run.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ run.label }}</a></td>
+        <td class="text-sm text-stone-600">{% if run.automatic %}{% translate "البرنامج" %}{% else %}{{ run.created_by.get_full_name|default:run.created_by.username }}{% endif %}{% if run.status == 'reversed' %}، {% translate "اتعكس" %}{% endif %}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ run.total|money0 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="py-8! text-center text-stone-600">{% translate "لسه ما اترحّلش إهلاك." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can.asset_manage %}
+<form method="post" action="{% url 'assets:run_settings' %}" class="card flex flex-wrap items-center gap-3 p-4">
+  {% csrf_token %}
+  <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="auto_depreciate" value="1" {% if settings.auto_depreciate %}checked{% endif %}>
+    {% translate "البرنامج يرحّل إهلاك الشهر اللي خلص لوحده أول كل شهر" %}</label>
+  <button class="btn-secondary ms-auto">{% translate "حفظ" %}</button>
+</form>
+{% endif %}
+{% endblock %}

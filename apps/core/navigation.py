@@ -71,6 +71,8 @@ ITEMS = (
          prefixes=("purchasing:",), work_screen=True),
     Item("stock", _("المخزن"), "package", "inventory:items", ("stock.view",), BOOKS,
          prefixes=("inventory:",), work_screen=True),
+    Item("assets", _("الأصول الثابتة"), "tag", "assets:list", ("asset.view",), BOOKS, prefixes=("assets:",),
+         work_screen=True),
     Item("treasury", _("الخزن والسندات"), "bank", "treasury:home", ("treasury.view",), BOOKS,
          prefixes=("treasury:",), work_screen=True),
     Item("books", _("الدفاتر"), "scales", "ledger:trial_balance", ("ledger.view", "report.statements", "books.verify"),

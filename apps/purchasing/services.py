@@ -319,6 +319,15 @@ def open_amount(invoice) -> Decimal:
     return max(invoice.total - returned_total(invoice) - allocated_total(invoice), ZERO)
 
 
+def _in_asset_register(lines) -> bool:
+    """A line registered as a fixed asset (in service or disposed): the register counts on its cost."""
+    from apps.assets.models import AssetStatus, FixedAsset
+
+    return FixedAsset.objects.filter(
+        purchase_line__in=lines, status__in=[AssetStatus.ACTIVE, AssetStatus.DISPOSED]
+    ).exists()
+
+
 @transaction.atomic
 def cancel_invoice(invoice, *, by, reason) -> PurchaseInvoice:
     """Entered by mistake: its entry is reversed. Not once something was paid or returned against it."""
@@ -333,6 +342,8 @@ def cancel_invoice(invoice, *, by, reason) -> PurchaseInvoice:
         raise PurchaseError(_("الفاتورة دي عليها مرتجع، مينفعش تتلغي."))
     if _has_stock(invoice):
         raise PurchaseError(_("الفاتورة دي دخّلت أصناف المخزن. اعمل مرتجع مشتريات بدل الإلغاء."))
+    if _in_asset_register(invoice.lines.all()):
+        raise PurchaseError(_("فيه أصل متسجل من الفاتورة دي. الغي الأصل من سجل الأصول الأول."))
     try:
         posting.reverse_document(invoice, by=by)
     except ledger.LedgerError as e:
@@ -371,6 +382,10 @@ def create_return(invoice, *, quantities: dict, reason, by, date=None) -> Purcha
         qty = _dec(quantities.get(line.pk) or quantities.get(str(line.pk)) or 0, _("الكمية")).quantize(Decimal("0.001"))
         if qty == 0:
             continue
+        if _in_asset_register([line]):
+            raise PurchaseError(
+                _("«%(d)s» متسجل في سجل الأصول. الغي الأصل أو سجّله اتباع بدل المرتجع.") % {"d": line.description}
+            )
         before = line.returned.aggregate(q=Sum("quantity"), n=Sum("net"), v=Sum("vat_amount"))
         done_q, done_n, done_v = before["q"] or Decimal(0), before["n"] or ZERO, before["v"] or ZERO
         if qty < 0 or qty > line.quantity - done_q:

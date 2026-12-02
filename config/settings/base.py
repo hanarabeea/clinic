@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.invoicing",
     "apps.purchasing",
     "apps.inventory",
+    "apps.assets",
 ]
 
 X_FRAME_OPTIONS = "SAMEORIGIN"  # the prescription print iframe (05 §5.4); other sites still can't frame us

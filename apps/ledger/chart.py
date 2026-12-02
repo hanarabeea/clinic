@@ -86,6 +86,7 @@ CHART = [
     ("42", "إيرادات أخرى", "Other income", R, ""),
     ("4201", "إيرادات أخرى", "Other income", R, ""),
     ("420101", "إيرادات متنوعة", "Sundry income", R, "revenue_other"),
+    ("420102", "أرباح (خسائر) بيع الأصول الثابتة", "Gain (loss) on disposal of fixed assets", R, "asset_disposal"),
     ("5", "المصروفات", "Expenses", X, ""),
     ("51", "تكلفة النشاط", "Cost of services", X, ""),
     ("5101", "تكلفة النشاط", "Cost of services", X, ""),
@@ -114,7 +115,7 @@ CHART = [
 # move only through their own documents, never by a manual entry or a free voucher.
 CONTROL_KEYS = {
     "patients_receivable", "payers_receivable", "suppliers_payable", "cheques_receivable", "cheques_payable",
-    "doctor_payables", "patient_deposits", "inventory",
+    "doctor_payables", "patient_deposits", "inventory", "accumulated_depreciation",
 }  # fmt: skip
 
 COST_CENTERS = [
