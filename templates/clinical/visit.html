@@ -57,6 +57,7 @@ in a drawer over the page, so the visit being written is never left (or reloaded
 <div id="action-bar" class="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 backdrop-blur lg:start-(--side-w)">
   <div class="flex items-center gap-1 px-3 py-2 text-sm lg:px-8">
     <div class="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+      {% if child_patient %}<button type="button" class="btn-ghost whitespace-nowrap px-3" data-drawer="{% url 'children:panel' patient.pk %}">{% icon "syringe" "size-4" %} {% translate "التطعيمات والنمو" %}</button>{% endif %}
       {% if ob_patient %}<button type="button" id="ob-open" class="btn-ghost whitespace-nowrap px-3" data-drawer="{% url 'obstetrics:panel' patient.pk %}">{% icon "baby" "size-4" %} {% translate "ملف الحمل" %}</button>{% endif %}
       <button type="button" class="btn-ghost whitespace-nowrap px-3" data-drawer="{% url 'clinical:history' patient.pk %}?visit={{ visit.pk }}">{% icon "folders" "size-4" %} {% translate "التاريخ" %}</button>
       {% if can.clinical_view %}<button type="button" class="btn-ghost whitespace-nowrap px-3" data-drawer="{% url 'prescriptions:patient_list' patient.pk %}">{% icon "pill" "size-4" %} {% translate "الروشتات" %}</button>{% endif %}
@@ -84,6 +85,7 @@ in a drawer over the page, so the visit being written is never left (or reloaded
       <button type="button" class="btn-icon ms-auto" onclick="closeDrawer()" aria-label="{% translate 'قفل' %}">{% icon "x" %}</button>
     </div>
     <nav id="drawer-tabs" class="-mb-px mt-2 flex gap-1 overflow-x-auto text-sm font-semibold">
+      {% if child_patient %}<button type="button" class="drawer-tab whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-stone-500" data-drawer="{% url 'children:panel' patient.pk %}">{% translate "التطعيمات والنمو" %}</button>{% endif %}
       {% if ob_patient %}<button type="button" class="drawer-tab whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-stone-500" data-drawer="{% url 'obstetrics:panel' patient.pk %}">{% translate "ملف الحمل" %}</button>{% endif %}
       <button type="button" class="drawer-tab whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-stone-500" data-drawer="{% url 'clinical:history' patient.pk %}?visit={{ visit.pk }}">{% translate "التاريخ" %}</button>
       {% if can.clinical_view %}<button type="button" class="drawer-tab whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-stone-500" data-drawer="{% url 'prescriptions:patient_list' patient.pk %}">{% translate "الروشتات" %}</button>{% endif %}

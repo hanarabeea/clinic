@@ -76,6 +76,10 @@ def patient_detail(request, pk):
         ctx["chronic_conditions"] = patient.chronic_conditions.all()
         ctx.update(_medications_ctx(request, patient))
         ctx.update(_history_ctx(request, patient))
+    from apps.children import services as children
+
+    if children.applies_to(patient):  # a child: the vaccines due and the latest measurements (plan 17 B)
+        ctx["child"] = children.child_file(patient)
     if has_perm(request.membership, "pregnancy.view_basic"):
         ctx["ga"] = obstetrics.badge_for(patient)  # the week / month and the expected date; nothing else of the file
     # 03 §3.7: bookings (upcoming + past), messages (sent + received, 06 §6.7) and payments.

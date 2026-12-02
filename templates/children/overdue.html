@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "تطعيمات متأخرة" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "أطفال عليهم تطعيمات متأخرة" %}</h1>
+  <p class="page-sub">{% translate "جرعات من جدول التطعيمات عدّى ميعادها ومهلتها ومش متسجلة. كلّم الأهل، أو سجّل الجرعة لو اتاخدت في مكتب الصحة." %}</p>
+</div>
+<div class="card overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "الطفل" %}</th><th>{% translate "السن" %}</th><th>{% translate "المتأخر" %}</th><th>{% translate "الموبايل" %}</th></tr></thead>
+    <tbody>
+      {% for child, late in rows %}
+      <tr>
+        <td><a class="link font-semibold" href="{% url 'children:file' child.pk %}">{{ child.full_name }}</a></td>
+        <td class="whitespace-nowrap text-stone-600">{{ child.date_of_birth|day:"short" }}</td>
+        <td>{% for d in late %}<span class="badge me-1 bg-red-50 text-red-800">{{ d.vaccine.name }}{% if d.vaccine.dose %} · {{ d.vaccine.dose }}{% endif %}</span>{% endfor %}</td>
+        <td class="num whitespace-nowrap" dir="ltr">{{ child.phone }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="text-stone-500">{% translate "مفيش أطفال عليهم تطعيمات متأخرة." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "متابعة الطفل" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "متابعة الطفل" %}</h1>
+  <p class="page-sub"><a class="link" href="{% url 'patients:detail' patient.pk %}">{{ patient.full_name }}</a> <span class="num" dir="ltr">#{{ patient.file_number }}</span>
+    {% if patient.date_of_birth %} · {% translate "مولود" %} {{ patient.date_of_birth|day }}{% endif %}
+    {% if patient.mother %} · {% translate "الأم" %}: <a class="link" href="{% url 'patients:detail' patient.mother.pk %}">{{ patient.mother.full_name }}</a>{% endif %}</p>
+</div>
+{% include "children/partials/file_body.html" %}
+{% endblock %}

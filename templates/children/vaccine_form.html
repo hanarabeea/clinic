@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "تطعيم" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% if obj %}{{ obj.name }}{% else %}{% translate "تطعيم جديد" %}{% endif %}</h1></div>
+{% include "partials/settings_tabs.html" %}
+<form method="post" class="card max-w-3xl space-y-3 p-4 sm:p-6">
+  {% csrf_token %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% include "partials/field.html" with field=form.name %}
+    {% include "partials/field.html" with field=form.dose %}
+    {% include "partials/field.html" with field=form.due_months %}
+    {% include "partials/field.html" with field=form.grace_days %}
+    {% include "partials/field.html" with field=form.amount %}
+    {% include "partials/field.html" with field=form.route %}
+  </div>
+  {% include "partials/field.html" with field=form.protects %}
+  <div class="grid gap-3 sm:grid-cols-2">
+    {% include "partials/field.html" with field=form.compulsory %}
+    {% include "partials/field.html" with field=form.order %}
+  </div>
+  <div class="flex gap-2"><button class="btn-primary">{% translate "حفظ" %}</button><a class="btn-ghost" href="{% url 'children:settings' %}">{% translate "رجوع" %}</a></div>
+</form>
+{% endblock %}

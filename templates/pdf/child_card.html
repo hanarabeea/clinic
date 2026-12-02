@@ -1,0 +1,69 @@
+{% load clock %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+{{ font_css|safe }}
+@page { size: A4; margin: 12mm 12mm; }
+body { font-family: "Cairo", "Poppins", sans-serif; font-size: 9.5pt; color: #111; line-height: 1.5; margin: 0; }
+header { display: flex; align-items: center; gap: 4mm; border-bottom: 1px solid #999; padding-bottom: 2mm; margin-bottom: 3mm; }
+header img { height: 12mm; }
+h1 { font-size: 14pt; margin: 0; }
+h2 { font-size: 11pt; margin: 4mm 0 1.5mm; border-bottom: 1px solid #ddd; padding-bottom: 1mm; }
+.clinic { margin-inline-start: auto; text-align: left; color: #444; font-size: 9pt; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Poppins", "Cairo", sans-serif; }
+.meta td { padding: 0.5mm 0; vertical-align: top; }
+.meta td.k { color: #555; width: 30mm; }
+table.t { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+table.t th, table.t td { border: 1px solid #ccc; padding: 1mm 1.5mm; text-align: start; vertical-align: top; }
+table.t th { background: #f4f4f5; font-weight: 600; }
+.muted { color: #555; font-size: 8pt; }
+.red { color: #b91c1c; font-weight: 700; }
+.ok { color: #166534; }
+.age { white-space: nowrap; font-weight: 700; }
+.note { margin-top: 4mm; color: #444; font-size: 8pt; }
+</style>
+</head>
+<body>
+<header>
+  {% if logo_uri %}<img src="{{ logo_uri }}" alt="">{% endif %}
+  <h1>كارت التطعيمات والنمو</h1>
+  <div class="clinic">{{ settings.clinic_name_ar|default:org.name_ar }}</div>
+</header>
+<table class="meta">
+  <tr><td class="k">الاسم</td><td><b>{{ patient.full_name }}</b> <span class="ltr">#{{ patient.file_number }}</span></td></tr>
+  <tr><td class="k">تاريخ الميلاد</td><td>{{ patient.date_of_birth|day }} ({{ cf.age }})</td></tr>
+  {% if patient.mother %}<tr><td class="k">الأم</td><td>{{ patient.mother.full_name }}</td></tr>{% endif %}
+  <tr><td class="k">اتطبع يوم</td><td>{{ today|day }}</td></tr>
+</table>
+
+<h2>آخر قياسات</h2>
+<table class="t">
+  <tr><th>القياس</th><th>القيمة</th><th>اليوم</th><th>النسبة المئوية (منظمة الصحة العالمية)</th></tr>
+  {% for key, r in cf.latest.items %}
+  <tr><td>{% if key == "weight" %}الوزن{% elif key == "length" %}الطول{% else %}محيط الرأس{% endif %}</td>
+    <td><span class="ltr {% if r.flag %}red{% endif %}">{% if key == "weight" %}{{ r.value|stringformat:".2f" }} kg{% else %}{{ r.value|stringformat:".1f" }} cm{% endif %}</span></td>
+    <td>{{ r.on|day:"short" }}</td>
+    <td>{% if r.centile_label %}<span class="ltr">P{{ r.centile_label }}</span>{% endif %}{% if r.note %} <span class="red">{{ r.note }}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">مفيش قياسات متسجلة.</td></tr>{% endfor %}
+</table>
+
+<h2>التطعيمات</h2>
+<table class="t">
+  <tr><th>السن</th><th>التطعيم</th><th>الميعاد</th><th>اتاخد</th></tr>
+  {% for g in cf.schedule.groups %}{% for d in g.doses %}
+  <tr>
+    {% if forloop.first %}<td class="age" rowspan="{{ g.doses|length }}">{{ g.label }}</td>{% endif %}
+    <td>{{ d.vaccine.name }}{% if d.vaccine.dose %} <span class="muted">{{ d.vaccine.dose }}</span>{% endif %}
+      {% if d.vaccine.amount or d.vaccine.route %}<div class="muted">{{ d.vaccine.amount }}{% if d.vaccine.amount and d.vaccine.route %} · {% endif %}{{ d.vaccine.route }}</div>{% endif %}</td>
+    <td>{{ d.due_on|day:"short" }}</td>
+    <td>{% if d.record %}<span class="ok">{{ d.record.given_on|day:"short" }}</span> <span class="muted">{{ d.record.get_place_display }}</span>{% elif d.status == "overdue" %}<span class="red">متأخر</span>{% else %}&nbsp;{% endif %}</td>
+  </tr>
+  {% endfor %}{% endfor %}
+  {% for r in cf.schedule.extra %}
+  <tr><td class="age">تطعيم تاني</td><td>{{ r.name }}</td><td></td><td><span class="ok">{{ r.given_on|day:"short" }}</span> <span class="muted">{{ r.get_place_display }}</span></td></tr>
+  {% endfor %}
+</table>
+<p class="note">التطعيمات الإجبارية ببلاش في مكاتب الصحة ووحدات الرعاية الأساسية. خلي الكارت ده مع كارت الوزارة.</p>
+</body>
+</html>

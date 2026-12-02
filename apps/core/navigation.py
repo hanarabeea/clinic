@@ -57,6 +57,8 @@ ITEMS = (
          exact=("notifications:inbox",)),
     Item("messages", _("الرسايل"), "chats", "notifications:log", ("messages.view",), FOLLOW_UP,
          exact=("notifications:log",)),
+    Item("children", _("تطعيمات الأطفال"), "syringe", "children:overdue", ("patient.view_basic",), FOLLOW_UP,
+         exact=("children:overdue", "children:file")),
     Item("recalls", _("حملات التذكير"), "bell", "recalls:home", ("recall.send",), FOLLOW_UP, prefixes=("recalls:",)),
     Item("cashbox", _("الخزنة"), "cash-register", "billing:cashbox", ("payment.record",), FOLLOW_UP,
          prefixes=("billing:",), work_screen=True),
@@ -83,7 +85,7 @@ ITEMS = (
                 "theatre:room_add", "theatre:room_edit", "theatre:procedure_add", "theatre:procedure_edit",
                 "invoicing:settings", "clinical:document_templates", "obstetrics:milestones",
                 "obstetrics:milestone_new", "obstetrics:milestone_edit", "online:settings",
-                "clinical:intake_questions"),
+                "clinical:intake_questions", "children:settings", "children:vaccine_new", "children:vaccine_edit"),
          prefixes=("doctors:", "messaging:", "notifications:"),
          # each settings tab has its own permission: open the first one this person may see
          by_perm=(("settings.manage", "organizations:settings"), ("schedule.manage", "doctors:schedule"),

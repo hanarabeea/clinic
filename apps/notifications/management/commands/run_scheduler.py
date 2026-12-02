@@ -55,6 +55,7 @@ JOBS = [
     ("pregnancy_milestones", timedelta(hours=6), lambda now: _pregnancy_milestones(now)),
     # OB/GYN clinics: contraception to change soon, cervical screening due (once per due date)
     ("gyn_reminders", timedelta(hours=6), lambda now: _gyn_reminders(now)),
+    ("child_vaccines", timedelta(hours=6), lambda now: _child_vaccines(now)),
     # the owner's nightly summary, once a day after the clinic's hour
     ("owner_digest", timedelta(minutes=15), lambda now: _owner_digest(now)),
     # booking codes and WhatsApp booking chats are not kept beyond a month
@@ -86,6 +87,12 @@ def _gyn_reminders(now):
     from apps.obstetrics import gyn
 
     gyn.notify_due(now)
+
+
+def _child_vaccines(now):
+    from apps.children import services as children
+
+    children.notify_due(now)
 
 
 def _pregnancy_milestones(now):

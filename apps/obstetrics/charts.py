@@ -34,6 +34,7 @@ class Chart:
     band: str = ""  # SVG path of the reference area
     band_label: str = ""
     refs: list = field(default_factory=list)  # [(py, label)] dashed horizontal lines
+    curves: list = field(default_factory=list)  # [(polyline points, label, label x, label y)] reference curves
     line: str = ""  # polyline points joining the dots
     dots: list = field(default_factory=list)  # [(px, py, tip, flagged)]
     bars: list = field(default_factory=list)  # [(px, py_top, py_bottom, tip, flagged, hit_x, hit_y, hit_h)]
@@ -74,15 +75,17 @@ def _fmt(v: float) -> str:
 
 def build(
     key, title, unit, points, *, x_range, y_floor=None, band=(), band_label="", refs=(), x_step=4, x_label=None,
-    note="",
+    note="", curves=(),
 ) -> Chart | None:  # fmt: skip
-    """`points`: list of Point; `band`: [(x, low, high)] along the x axis; `refs`: [(y, label)]. None without data."""
+    """`points`: list of Point; `band`: [(x, low, high)] along the x axis; `refs`: [(y, label)]; `curves`:
+    [(label, [(x, y)])] thin reference lines (percentiles). None without data."""
     if not points:
         return None
     x0, x1 = x_range
     ys = [p.y for p in points] + [p.y2 for p in points if p.y2 is not None]
     ys += [v for _x, lo, hi in band if x0 <= _x <= x1 for v in (lo, hi)]
     ys += [y for y, _label in refs]
+    ys += [y for _label, line in curves for x, y in line if x0 <= x <= x1]
     lo, hi = min(ys), max(ys)
     if y_floor is not None:
         lo = min(lo, y_floor)
@@ -91,7 +94,8 @@ def build(
     y1 = math.ceil(hi / step) * step
     if y1 == y0:
         y1 = y0 + step
-    left, top, right, bottom = LEFT, TOP, W - RIGHT, H - BOTTOM
+    # room on the right for the curves' labels
+    left, top, right, bottom = LEFT, TOP, W - RIGHT - (12 if curves else 0), H - BOTTOM
 
     def px(x):
         return left + (x - x0) / ((x1 - x0) or 1) * (right - left)
@@ -116,6 +120,11 @@ def build(
         lower = " L".join(f"{_n(px(x))},{_n(py(lo_))}" for x, lo_, _hi in reversed(inside))
         chart.band = f"M{upper} L{lower} Z"
     chart.refs = [(_n(py(y)), label) for y, label in refs]
+    for label, line in curves:
+        shown = [(x, y) for x, y in line if x0 <= x <= x1]
+        if len(shown) >= 2:
+            lx, ly = shown[-1]
+            chart.curves.append((" ".join(f"{_n(px(x))},{_n(py(y))}" for x, y in shown), label, _n(px(lx)), _n(py(ly))))
     ordered = sorted(points, key=lambda p: p.x)
     if any(p.y2 is not None for p in ordered):
         for p in ordered:

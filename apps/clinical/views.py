@@ -179,6 +179,9 @@ def visit_view(request, pk):
     from apps.results import services as results
 
     ctx["new_results"] = list(results.to_review(request.organization, patient=visit.patient))
+    from apps.children import services as children
+
+    ctx["child_patient"] = children.applies_to(visit.patient)
     ctx.update(_first_ctx(visit, ctx.get("prev")))
     return render(request, "clinical/visit.html", ctx)
 

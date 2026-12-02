@@ -173,6 +173,15 @@ DEFAULT_TEMPLATES = [
         "email_subject": "ميعاد مسحة عنق الرحم",
         "obgyn": True,
     },
+    {
+        "event": Event.VACCINE_DUE,
+        "name_ar": "ميعاد تطعيم الطفل",
+        "body": (
+            "تذكير: ميعاد تطعيم {first_name} ({vaccines}) يوم {due_date}.\n"
+            "التطعيمات الإجبارية في مكتب الصحة. للاستفسار: {clinic_phone}\n{clinic_name}"
+        ),
+        "email_subject": "ميعاد تطعيم الطفل",
+    },
 ]
 
 
@@ -190,5 +199,5 @@ def templates_for(org) -> list[dict]:
 LATER_EVENTS = (
     Event.OPERATION_BOOKED, Event.OPERATION_REMINDER, Event.OPERATION_CHANGED, Event.MILESTONE_DUE, Event.POSTPARTUM,
     Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED, Event.CONTRACEPTION_DUE, Event.SCREENING_DUE, Event.PATIENT_LINK,
-    Event.RX_SCHEDULE,
+    Event.RX_SCHEDULE, Event.VACCINE_DUE,
 )  # fmt: skip

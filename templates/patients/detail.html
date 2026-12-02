@@ -86,6 +86,27 @@
     {% endif %}
   </section>
 </div>
+{% if child %}
+<section class="card mt-6 p-4 sm:p-6" id="child-summary">
+  <div class="mb-3 flex flex-wrap items-center gap-2">
+    <h2 class="text-[15px] font-bold">{% icon "baby" "size-5" %} {% translate "متابعة الطفل" %}</h2>
+    <span class="text-sm text-stone-600">{{ child.age }}</span>
+    <a class="btn-secondary ms-auto" href="{% url 'children:file' patient.pk %}">{% icon "syringe" "size-4" %}{% translate "التطعيمات والنمو" %}</a>
+  </div>
+  <div class="grid gap-3 text-sm sm:grid-cols-2">
+    <div>
+      {% with late=child.schedule.overdue nxt=child.schedule.next_group %}
+      {% if late %}<p class="flex items-center gap-1 font-semibold text-red-700">{% icon "warning" "size-4" %}{% blocktranslate count n=late|length %}جرعة متأخرة{% plural %}{{ n }} جرعات متأخرة{% endblocktranslate %}: {% for d in late %}{{ d.vaccine.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</p>{% endif %}
+      {% if nxt %}<p>{% translate "التطعيمات الجاية" %}: <b>{{ nxt.label }}</b> ({{ nxt.due_on|day }})</p>{% else %}<p class="text-stone-600">{% translate "خلص كل جدول التطعيمات." %}</p>{% endif %}
+      {% endwith %}
+    </div>
+    <div>
+      {% with r=child.latest.weight %}{% if r %}<p>{% translate "آخر وزن" %}: <span class="num {% if r.flag %}font-semibold text-red-700{% endif %}" dir="ltr">{{ r.value|stringformat:".2f" }}</span> {% translate "كجم" %} <span class="text-xs text-stone-500">({{ r.on|day:"short" }}{% if r.centile_label %}، <span class="num" dir="ltr">P{{ r.centile_label }}</span>{% endif %})</span></p>{% endif %}{% endwith %}
+      {% for r in child.flags %}<p class="flex items-center gap-1 text-red-700">{% icon "warning" "size-4" %}{{ r.note }}</p>{% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 {% if can.result_enter %}
 <section class="card mt-6 p-4 sm:p-6">
   <div class="mb-3 flex items-center gap-2">

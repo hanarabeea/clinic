@@ -68,6 +68,8 @@ MERGE_MOVES = [
     ("online", "PatientLink"),
     ("online", "BotSession"),
     ("recalls", "RecallRecipient"),
+    ("children", "VaccinationRecord"),
+    ("children", "GrowthMeasurement"),
 ]
 
 

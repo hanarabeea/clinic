@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.results",
     "apps.online",
     "apps.recalls",
+    "apps.children",
     "apps.ledger",
     "apps.treasury",
     "apps.theatre",

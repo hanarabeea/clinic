@@ -1462,3 +1462,39 @@ gotchas and conventions introduced in that phase.
   theatre-nurse clinic roles; `test_roles` adds it on top of the frozen 0007 lists.
 - Tests: `tests/test_phase34.py` (they reuse `test_theatre`'s fixtures by assignment, `clock, world = ...`: importing
   them by name trips ruff's F811 once a helper takes `world` as a parameter).
+
+## Children notes (Phase 35, 2026-12-02)
+- Plan 17 B. New app `apps/children`: `ChildSettings` (reminders on, days before, follow until N years, default 16),
+  `Vaccine` (the clinic's schedule: name, dose, due_months, grace_days, amount, route, compulsory; switched off, never
+  deleted), `VaccinationRecord` (a shot: schedule dose or free name, given_on, place clinic / office / other, lot;
+  `is_removed`), `GrowthMeasurement` (weight / length / head, any one; `is_removed`). All with history; the two patient
+  models are in `MERGE_MOVES`.
+- **Growth = WHO Child Growth Standards 2006, birth to 5 years** (`children/growth.py`, pure): monthly L, M, S in
+  `children/data/who_growth.csv` (from WHO's expanded tables; length up to 24 months, standing height after; see the
+  README there). Age in months = days / 30.4375, LMS interpolated; z by LMS, WHO's restricted method beyond ±3 when
+  L ≠ 1; percentile = normal CDF. Flags: weight < -2 / -3, length < -2 / -3, head beyond ±2 / ±3, weight > +3, and a
+  weight that dropped more than one z since the previous reading (`FALTERING_Z_DROP`). **A doctor should review the
+  cut-offs; the owner checks WHO's licence (non-commercial, CC BY-NC-SA 3.0 IGO) before selling** (owner's choice
+  2026-12-02 to use the tables).
+- **Schedule = Egypt MOHP routine card** (UNICEF Egypt 2024) in `services.DEFAULT_SCHEDULE`, seeded once by
+  `ensure_vaccines(org)` (27 doses: HepB in 24 h with 1 day of grace, OPV / BCG at birth, OPV + IPV + pentavalent at 2 / 4
+  / 6 months, vitamin A, OPV at 9 months, MMR at 12 / 18, DTP at 18, school meningitis / DT doses). The HepB birth amount
+  is blank on purpose (the card's figure looked wrong).
+- `services.py` is the only way in: `applies_to(patient)` (birth date + under the clinic's age), `schedule_for` →
+  `Schedule.groups` (`AgeGroup` by age with `Dose` status done / overdue / due / soon (14 d) / upcoming, due = birth +
+  `relativedelta(months)`, overdue after `grace_days`), `.extra`, `.overdue`, `.next_group`, `.near` / `.later` (the
+  screen folds every age after the next two still ahead); `record_vaccination` (a
+  schedule dose once, never in the future or before birth, Arabic digits), `remove_vaccination`; `add_measurement`
+  (model validators → `ChildError`), `remove_measurement`; `readings(patient)` = measurements + the child's visit vitals
+  + the birth weight from `theatre.Newborn`, de-duplicated, each `growth.assess`ed (`Reading.ref` = the measurement pk);
+  `table`, `charts` (the obstetric chart builder, which now takes `curves=[(label, [(x, y)])]`: P15 / P50 / P85 lines on
+  a P3-P97 band), `child_file`, `overdue_children`, `notify_due` (scheduler job `child_vaccines`, 6 h: event
+  `VACCINE_DUE`, key `vacc:<patient>:<months>`, one message per age when the window [due - days before, due + grace]
+  is open and a dose is missing; template variable `{vaccines}`; default template in `LATER_EVENTS`, not OB/GYN-only).
+- Screens: `children:file` (page) / `children:panel` (visit drawer "التطعيمات والنمو", and an action-bar button, only
+  when `applies_to`), both render `children/partials/file_body.html` (`#child-file`, every form swaps it; `panel=1` keeps
+  the drawer layout); patient page card "متابعة الطفل"; `children:card` (PDF `pdf/child_card.html`, audited);
+  `children:overdue` (side menu "تطعيمات الأطفال"); Settings → "التطعيمات" (`children:settings`, `vaccine_new/edit/
+  toggle`). Permissions: seeing = `patient.view_basic`, writing = `vitals.record` (its help text now says so), the
+  schedule = `settings.manage`. No new permission.
+- Tests: `tests/test_phase35.py`.

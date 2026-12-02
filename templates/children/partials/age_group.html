@@ -1,0 +1,33 @@
+{% load i18n %}
+<li class="card p-3">
+  <div class="mb-1 flex flex-wrap items-baseline gap-x-3">
+    <span class="font-bold">{{ g.label }}</span>
+    <span class="text-xs text-stone-600">{{ g.due_on|day }}</span>
+    {% include "children/partials/dose_status.html" with status=g.status %}
+  </div>
+  <ul class="divide-y divide-stone-100 text-sm">
+    {% for d in g.doses %}
+    <li class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+      <span class="min-w-0 flex-1"><span class="font-semibold">{{ d.vaccine.name }}</span>{% if d.vaccine.dose %} <span class="text-stone-600">{{ d.vaccine.dose }}</span>{% endif %}
+        <span class="block text-xs text-stone-500">{% if d.vaccine.amount %}{{ d.vaccine.amount }} · {% endif %}{{ d.vaccine.route }}{% if not d.vaccine.compulsory %} · {% translate "اختياري" %}{% endif %}</span></span>
+      {% if d.record %}
+        <span class="flex items-center gap-1 text-xs text-green-800">{% icon "check-circle" "size-4" %}{{ d.record.given_on|day:"short" }} · {{ d.record.get_place_display }}</span>
+        {% if can.vitals_record %}<button type="button" class="text-xs font-semibold text-red-700 hover:underline"
+            hx-post="{% url 'children:vaccination_remove' d.record.pk %}" hx-target="#child-file" hx-swap="outerHTML" {% if panel %}hx-vals='{"panel": "1"}'{% endif %}
+            hx-confirm="{% translate 'الجرعة دي اتسجلت غلط؟ هتتشال من الملف.' %}">{% translate "شيل" %}</button>{% endif %}
+      {% else %}
+        {% if d.status != "upcoming" %}{% include "children/partials/dose_status.html" with status=d.status %}{% endif %}
+        {% if can.vitals_record and d.status != "upcoming" %}
+        <form class="flex items-center gap-1" hx-post="{% url 'children:vaccinate' patient.pk %}" hx-target="#child-file" hx-swap="outerHTML">
+          {% csrf_token %}{% if panel %}<input type="hidden" name="panel" value="1">{% endif %}
+          <input type="hidden" name="vaccine" value="{{ d.vaccine.pk }}">
+          <input type="date" name="given_on" class="input num min-h-8 w-36 py-1 text-xs" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" aria-label="{% translate 'اتاخد يوم' %}">
+          <select name="place" class="input min-h-8 py-1 text-xs" aria-label="{% translate 'المكان' %}">{% for v, l in places %}<option value="{{ v }}" {% if v == "office" %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          <button class="btn-secondary min-h-8 px-2 py-1 text-xs">{% translate "اتاخد" %}</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</li>

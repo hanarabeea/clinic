@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "التطعيمات" %}{% endblock %}
+{% block content %}
+{% comment %}The vaccination schedule the clinic follows (seeded from the Ministry of Health card) and the reminders to
+the parents. A row is switched off, never deleted.{% endcomment %}
+<div class="page-head">
+  <h1>{% translate "الإعدادات" %}</h1>
+  <span class="ms-auto"></span>
+  <a href="{% url 'children:vaccine_new' %}" class="btn-primary">{% icon "plus" "size-4" %}{% translate "تطعيم جديد" %}</a>
+</div>
+{% include "partials/settings_tabs.html" %}
+<p class="mb-4 max-w-2xl text-sm text-stone-600">{% translate "ده جدول التطعيمات اللي بيظهر في ملف كل طفل: اتاخد، ميعاده دلوقتي، أو متأخر. اتملى من كارت التطعيمات الإجبارية بتاع وزارة الصحة؛ تقدر تزوّد التطعيمات الاختيارية اللي العيادة بتديها." %}</p>
+<form method="post" class="card mb-6 max-w-3xl space-y-3 p-4">
+  {% csrf_token %}
+  <h2 class="section-title">{% translate "تذكير الأهل" %}</h2>
+  <p class="text-sm text-stone-600">{% translate "الأهل بتوصلهم رسالة واتساب قبل ميعاد كل تطعيمات سن بالأيام دي (على رقم الطفل، وهو رقم الأم لما الملف اتفتح من الولادة)، لحد ما الجرعات تتسجل أو المهلة تخلص." %}</p>
+  <div class="grid gap-3 sm:grid-cols-3">
+    {% include "partials/field.html" with field=form.remind_days_before %}
+    {% include "partials/field.html" with field=form.follow_until_years %}
+    {% include "partials/field.html" with field=form.reminders_enabled %}
+  </div>
+  <button class="btn-secondary">{% translate "حفظ" %}</button>
+</form>
+<div class="card max-w-4xl overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "السن" %}</th><th>{% translate "التطعيم" %}</th><th>{% translate "الكمية والطريقة" %}</th><th class="text-end!">{% translate "المهلة (يوم)" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for v in vaccines %}
+      <tr class="{% if not v.is_active %}text-stone-500{% endif %}">
+        <td class="whitespace-nowrap num">{{ v.due_months }} {% translate "شهر" %}</td>
+        <td><span class="font-semibold">{{ v.name }}</span>{% if v.dose %} <span class="text-stone-600">{{ v.dose }}</span>{% endif %}
+          {% if not v.compulsory %} <span class="badge bg-stone-100 text-stone-700">{% translate "اختياري" %}</span>{% endif %}
+          {% if not v.is_active %} <span class="badge bg-stone-200 text-stone-700">{% translate "متوقف" %}</span>{% endif %}
+          {% if v.protects %}<p class="text-xs text-stone-600">{% translate "ضد" %} {{ v.protects }}</p>{% endif %}</td>
+        <td class="text-sm text-stone-600">{{ v.amount }}{% if v.amount and v.route %} · {% endif %}{{ v.route }}</td>
+        <td class="num text-end" dir="ltr">{{ v.grace_days }}</td>
+        <td class="whitespace-nowrap text-end">
+          <a href="{% url 'children:vaccine_edit' v.pk %}" class="btn-icon size-7" aria-label="{% translate 'تعديل' %}">{% icon "pencil-simple" "size-4" %}</a>
+          <form method="post" action="{% url 'children:vaccine_toggle' v.pk %}" class="inline">{% csrf_token %}
+            <button class="btn-ghost min-h-7 px-2 py-0.5 text-xs">{% if v.is_active %}{% translate "وقّف" %}{% else %}{% translate "رجّع" %}{% endif %}</button></form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="mt-3 max-w-3xl text-xs text-stone-500">{% translate "المصدر: كارت التطعيمات الإجبارية لوزارة الصحة والسكان (منشور من يونيسف مصر، 2024). كمية جرعة الالتهاب الكبدي ب عند الولادة متكتبتش لأنها مش واضحة في الكارت: راجعها مع الدكتور." %}</p>
+{% endblock %}
