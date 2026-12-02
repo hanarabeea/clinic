@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "اقتراحات الروشتة" %}{% endblock %}
+{% block content %}
+{% comment %}What the prescription suggestions learned from one doctor's approved prescriptions, and the doctor's control:
+switch off, hide a drug, bring it back, start again. Frequency is shown as frequency, never as a recommendation.{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "اقتراحات الروشتة" %}</h1>
+    <p class="page-sub">{% blocktranslate with n=min_support %}الاقتراحات جاية من روشتاتك المعتمدة بس، وأي نمط لازم يتكرر {{ n }} مرات على الأقل. كتر الكتابة مش معناه إن الدوا هو الصح: كل اقتراح بيعدّي على نفس فحوصات الأمان.{% endblocktranslate %}</p>
+  </div>
+</div>
+{% include "doctors/partials/doctor_switcher.html" with url_name="prescriptions:learned" %}
+
+<section class="card mb-4 flex flex-wrap items-center gap-3 p-4 text-sm">
+  <span class="font-semibold">{% translate "الاقتراحات" %}:</span>
+  {% if pref.enabled %}<span class="badge bg-green-50 text-green-800">{% translate "شغالة" %}</span>{% else %}<span class="badge bg-stone-100 text-stone-700">{% translate "مقفولة" %}</span>{% endif %}
+  {% if pref.learn_since %}<span class="text-stone-600">{% blocktranslate with d=pref.learn_since|day %}بتتعلم من {{ d }}{% endblocktranslate %}</span>{% endif %}
+  <form method="post" class="ms-auto flex flex-wrap gap-2">
+    {% csrf_token %}
+    {% if pref.enabled %}<button name="action" value="off" class="btn-secondary">{% translate "اقفل الاقتراحات" %}</button>
+    {% else %}<button name="action" value="on" class="btn-primary">{% translate "شغّل الاقتراحات" %}</button>{% endif %}
+    <button name="action" value="reset" class="btn-ghost text-red-700" onclick="return confirm('{% translate "تبدأ من جديد؟ الاقتراحات هتتعلم من الروشتات اللي هتعتمدها من النهارده بس. مفيش روشتة هتتمسح." %}')">{% translate "ابدأ من جديد" %}</button>
+  </form>
+</section>
+
+<div class="card overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "الدوا" %}</th><th class="text-end!">{% translate "عدد الروشتات" %}</th><th>{% translate "الجرعة المعتادة" %}</th><th>{% translate "مع تشخيص" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="font-semibold" dir="ltr">{{ r.drug_name }}</td>
+        <td class="num text-end">{{ r.count }}</td>
+        <td dir="auto">{{ r.instructions|default:"-" }}{% if r.duration %}، {{ r.duration }}{% endif %}</td>
+        <td class="text-xs text-stone-600" dir="auto">{% for tag, n in r.diagnoses %}{{ tag }} ({{ n }}){% if not forloop.last %}، {% endif %}{% empty %}-{% endfor %}</td>
+        <td class="text-end">
+          <form method="post">{% csrf_token %}<input type="hidden" name="key" value="{{ r.key }}">
+            <button name="action" value="hide" class="btn-ghost min-h-8 px-2 py-1 text-xs">{% icon "eye-slash" "size-3.5" %}{% translate "متقترحوش" %}</button></form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="py-6 text-center text-stone-500">{% translate "لسه مفيش روشتات معتمدة كفاية." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if hidden %}
+<section class="card mt-4 p-4 text-sm">
+  <h2 class="section-title mb-2">{% translate "أدوية مش بتتقترح" %}</h2>
+  <ul class="flex flex-wrap gap-2">
+    {% for key, name in hidden %}
+    <li><form method="post" class="flex items-center gap-1">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
+      <span class="badge bg-stone-100 text-stone-700" dir="ltr">{{ name }}</span>
+      <button name="action" value="unhide" class="link text-xs">{% translate "رجّعه" %}</button></form></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

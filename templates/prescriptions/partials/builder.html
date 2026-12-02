@@ -63,6 +63,7 @@
   </form>
   {# voice results land here, right under the search; hx-preserve keeps them while lines are added one by one #}
   <div id="rx-dictation" hx-preserve></div>
+  {% if rx.is_editable and can.prescription_write %}{% include "prescriptions/partials/suggestions.html" %}{% endif %}
 
   {% if recent or favorites or templates %}
   {# One tap adds the drug the way it was given before (patient's line, else the doctor's own usual dose). #}

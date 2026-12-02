@@ -1318,3 +1318,30 @@ gotchas and conventions introduced in that phase.
   `<link rel="manifest">` + theme colour in `base_page.html`. Chrome on Android: menu → "Install app".
 - Tests: `tests/test_phase28.py`. `test_permission_matrix` lists the two-step pages and the manifest / worker as the
   only new URLs without a named permission.
+
+## Prescription preparation notes (Phase 29, 2026-12-02)
+- Plan: `docs/plan/16-smart-consultation.md` (the owner's "Intelligent Doctor Workflow" spec mapped to phases 29-33;
+  its table lists what already existed and is reused).
+- `prescriptions/prep.py` = the preparation engine. **It never writes a prescription by itself**: `suggestions(rx)`
+  reads; `accept(rx, token)` / `accept_all(rx, kind)` add the line the doctor pressed through `services.add_item`,
+  after looking the suggestion up again (the browser sends only `kind:key`). Three kinds (`ItemSource`):
+  `previous` (a returning patient's last approved prescription, a current medicine stopped since left out),
+  `diagnosis` (this doctor's approved prescriptions whose visit has the same `diagnosis_tags`, normalised),
+  `paired` (what this doctor writes with a drug already on the draft). One drug appears once, in the first group;
+  nothing already on the draft or hidden by the doctor.
+- Learned only from **approved** lines (`approved()`: final, not voided, not replaced by a final revision, issued after
+  `PrescribingPreference.learn_since`), last `HISTORY_LIMIT` lines; a pattern needs `MIN_SUPPORT` (3) prescriptions and
+  `MIN_SHARE` (30 %) of the ones with that diagnosis / anchor drug. The usual dose = the most used (dose, duration),
+  the latest breaking ties. Each suggestion carries its reason with the counts.
+- Safety: chips show allergy / pregnancy / breastfeeding tags before adding (`_flag`, same functions as the search);
+  once added the line goes through `safety.warnings_for` like any line, and finalize stays the doctor's.
+- Audit: `PrescriptionItem.source` + `source_reason` (blank = typed); the item's simple-history records every later
+  change; the approval is the prescription's `issued_by` / `issued_at`.
+- Doctor's control: `PrescribingPreference` (one per doctor: `enabled`, `learn_since`, `hidden` keys `d<drug pk>` /
+  `n<normalised name>`); screen `prescriptions:learned` (prescription.write, doctor switcher): what was learned,
+  switch off, hide / bring back, "ابدأ من جديد" (= learn from now on; nothing deleted).
+- Builder: `prescriptions/partials/suggestions.html` (`#rx-suggest`, dashed brand box "مقترحات ... مش في الروشتة لحد ما
+  تضيفها", shown with `can.prescription_write`), recomputed with every builder render and re-read on
+  `diagnosis-changed` (sent by `clinical:visit_field` when the diagnosis is saved). URLs `prescriptions:suggestions`,
+  `suggestion_add`, `suggestion_add_all`, `suggestion_hide`.
+- Tests: `tests/test_phase29.py`.

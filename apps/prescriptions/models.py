@@ -164,6 +164,13 @@ class PrescriptionSequence(TenantScopedModel):
         constraints = [models.UniqueConstraint(fields=["organization", "year"], name="uniq_rx_seq_year")]
 
 
+class ItemSource(models.TextChoices):
+    TYPED = "", _("كتبها الدكتور")
+    DIAGNOSIS = "diagnosis", _("مقترح حسب التشخيص")
+    PREVIOUS = "previous", _("من الروشتة اللي فاتت")
+    PAIRED = "paired", _("بيتكتب معاه عادة")
+
+
 class RxStatus(models.TextChoices):
     DRAFT = "draft", _("مسودة")
     FINAL = "final", _("معتمدة")
@@ -235,6 +242,10 @@ class PrescriptionItem(TenantScopedModel):
     order = models.PositiveSmallIntegerField(default=0)
     # Phase 8: lines added by voice must be confirmed by the doctor before the prescription can be finalized.
     needs_review = models.BooleanField(default=False)
+    # where the line came from (docs/plan/16 phase 29): typed by the doctor ("") or a suggestion the doctor accepted,
+    # and why it was suggested. Later changes are in the item's history; the approval is the prescription's.
+    source = models.CharField(max_length=20, choices=ItemSource.choices, blank=True, default="")
+    source_reason = models.CharField(max_length=200, blank=True)
 
     history = HistoricalRecords()
 
@@ -243,6 +254,29 @@ class PrescriptionItem(TenantScopedModel):
 
     def __str__(self):
         return self.drug_name
+
+
+class PrescribingPreference(TenantScopedModel):
+    """What one doctor's suggestions may learn from (docs/plan/16 phase 29). Suggestions come only from this doctor's
+    approved prescriptions issued after `learn_since`; `hidden` drugs are never suggested."""
+
+    doctor = models.OneToOneField("doctors.Doctor", on_delete=models.CASCADE, related_name="prescribing_preference")
+    enabled = models.BooleanField(_("اقتراحات الروشتة شغالة"), default=True)
+    learn_since = models.DateTimeField(null=True, blank=True)  # a reset: only approvals after this count
+    hidden = models.JSONField(default=list, blank=True)  # suggestion keys ("d<drug pk>" or "n<name>") never shown
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("اقتراحات الروشتة لدكتور")
+        verbose_name_plural = _("اقتراحات الروشتة")
+
+    def __str__(self):
+        return f"{self.doctor} suggestions"
+
+    @classmethod
+    def for_doctor(cls, doctor):
+        return cls.objects.get_or_create(doctor=doctor, defaults={"organization": doctor.organization})[0]
 
 
 class RequestKind(models.TextChoices):

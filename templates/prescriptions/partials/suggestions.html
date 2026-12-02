@@ -1,0 +1,45 @@
+{% load i18n %}
+{% comment %}Prepared lines (docs/plan/16 phase 29): proposals only, never part of the prescription until the doctor presses
+"أضف". Each says why it is proposed; safety tags show before adding, and the full checks run on the added line. Re-read
+when the diagnosis is saved; recomputed with the builder after every change.{% endcomment %}
+<div id="rx-suggest" hx-get="{% url 'prescriptions:suggestions' rx.pk %}" hx-trigger="diagnosis-changed from:body" hx-swap="outerHTML">
+  {% if prep and prep.enabled and prep.any %}
+  <section class="rounded-lg border border-dashed border-brand/40 bg-brand-soft/40 p-3 text-xs" aria-label="{% translate 'مقترحات' %}">
+    <p class="mb-2 flex flex-wrap items-center gap-2">
+      <span class="flex items-center gap-1 text-[13px] font-bold text-brand">{% icon "lightning" "size-4" %}{% translate "مقترحات" %}</span>
+      <span class="text-stone-600">{% translate "مش في الروشتة لحد ما تضيفها" %}</span>
+      <a class="link ms-auto" href="{% url 'prescriptions:learned' %}?doctor={{ rx.doctor_id }}" target="_blank" rel="noopener">{% translate "إعدادات الاقتراحات" %}</a>
+    </p>
+    {% for kind, title, group in groups %}{% if group %}
+    <div class="mb-2 last:mb-0">
+      <p class="mb-1 flex items-center gap-2 font-semibold text-stone-700">
+        <span>{{ title }}</span>
+        {% if group|length > 1 %}
+        <button type="button" class="link font-semibold" hx-post="{% url 'prescriptions:suggestion_add_all' rx.pk %}" hx-vals='{"kind": "{{ kind }}"}'
+                hx-target="#rx-builder" hx-swap="outerHTML">{% translate "أضف الكل" %}</button>
+        {% endif %}
+      </p>
+      <ul class="space-y-1">
+        {% for s in group %}
+        <li class="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md bg-white px-2 py-1.5 ring-1 ring-stone-200">
+          <span class="font-semibold" dir="ltr">{{ s.drug_name }}</span>
+          <span class="text-stone-700" dir="auto">{{ s.instructions }}{% if s.duration %}، {{ s.duration }}{% endif %}</span>
+          {% for f in s.flags %}<span class="badge {% if f.level == 'avoid' %}bg-red-50 font-semibold text-red-800{% else %}bg-amber-50 text-amber-900{% endif %}">{% icon "warning" "size-3" %}{{ f.label }}</span>{% endfor %}
+          <span class="basis-full text-[11px] text-stone-500 sm:basis-auto">{{ s.reason }}</span>
+          <span class="ms-auto flex items-center gap-1">
+            <button type="button" class="btn-secondary min-h-7 px-2 py-0.5 text-xs" hx-post="{% url 'prescriptions:suggestion_add' rx.pk %}" hx-vals='{"token": "{{ s.token|escapejs }}"}'
+                    hx-target="#rx-builder" hx-swap="outerHTML">{% icon "plus" "size-3.5" %}{% translate "أضف" %}</button>
+            <button type="button" class="btn-icon size-7" title="{% translate 'متقترحش الدوا ده تاني' %}" aria-label="{% translate 'متقترحش الدوا ده تاني' %}"
+                    hx-post="{% url 'prescriptions:suggestion_hide' rx.pk %}" hx-vals='{"key": "{{ s.key|escapejs }}"}' hx-target="#rx-builder" hx-swap="outerHTML"
+                    hx-confirm="{% translate 'متقترحش الدوا ده تاني؟ تقدر ترجّعه من إعدادات الاقتراحات.' %}">{% icon "eye-slash" "size-3.5" %}</button>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}{% endfor %}
+  </section>
+  {% elif prep and prep.enabled and not prep.enough_history and not items %}
+  <p class="text-[11px] text-stone-500">{% icon "lightning" "size-3.5" %} {% translate "الاقتراحات بتبدأ تظهر بعد ما تعتمد كام روشتة." %}</p>
+  {% endif %}
+</div>

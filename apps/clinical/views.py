@@ -192,7 +192,10 @@ def visit_field(request, pk):
         services.save_field(visit, name, request.POST.get("value", ""), by=request.user)
     except ValidationError as e:
         return render(request, "clinical/partials/autosave.html", {"error": " ".join(e.messages)})
-    return render(request, "clinical/partials/autosave.html", {"saved_at": timezone.now()})
+    resp = render(request, "clinical/partials/autosave.html", {"saved_at": timezone.now()})
+    if name == "diagnosis":
+        resp["HX-Trigger"] = "diagnosis-changed"  # the prescription's suggestions follow the diagnosis
+    return resp
 
 
 @require_POST

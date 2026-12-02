@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -99,6 +100,7 @@ def _builder_ctx(request, rx, **extra):
     # الطلبات (labs / imaging) printed under the medicines
     from .investigations import IMAGING, LABS
 
+    ctx.update(_suggest_ctx(rx))
     ctx["requests"] = list(rx.requests.all())
     ctx["lab_requests"] = [r for r in ctx["requests"] if r.kind != "imaging"]
     ctx["imaging_requests"] = [r for r in ctx["requests"] if r.kind == "imaging"]
@@ -125,6 +127,22 @@ def _builder_ctx(request, rx, **extra):
 
 def _builder(request, rx, **extra):
     return render(request, "prescriptions/partials/builder.html", _builder_ctx(request, rx, **extra))
+
+
+def _suggest_ctx(rx) -> dict:
+    """The suggestion box (docs/plan/16 phase 29): proposals only, see prep.py."""
+    from . import prep
+    from .models import ItemSource
+
+    box = prep.suggestions(rx) if rx.is_editable else None
+    groups = []
+    if box is not None:
+        groups = [
+            (ItemSource.PREVIOUS, _("من الروشتة اللي فاتت"), box.previous),
+            (ItemSource.DIAGNOSIS, _("حسب التشخيص"), box.diagnosis),
+            (ItemSource.PAIRED, _("بتكتبه عادة معاهم"), box.paired),
+        ]
+    return {"prep": box, "groups": groups}
 
 
 def _error(request, rx, exc):
@@ -675,3 +693,104 @@ def categories_settings(request):
         "tab": "drug_categories",
     }
     return render(request, "prescriptions/categories.html", ctx)
+
+
+# --- suggestions (docs/plan/16 phase 29) -----------------------------------------------------------------------------
+
+
+@require_perm("prescription.write")
+@desk_unlocked
+def suggestions(request, pk):
+    rx = _rx(request, pk)
+    ctx = {"rx": rx, "items": list(rx.items.all()), **_suggest_ctx(rx)}
+    return render(request, "prescriptions/partials/suggestions.html", ctx)
+
+
+@require_POST
+@require_perm("prescription.write")
+@desk_unlocked
+def suggestion_add(request, pk):
+    from . import prep
+
+    rx = _rx(request, pk)
+    try:
+        item = prep.accept(rx, request.POST.get("token", ""), by=request.user)
+    except services.PrescriptionError as e:
+        return _error(request, rx, e)
+    if item is None:
+        return _builder(request, rx, error=_("الاقتراح ده مبقاش موجود."))
+    return _builder(request, rx)
+
+
+@require_POST
+@require_perm("prescription.write")
+@desk_unlocked
+def suggestion_add_all(request, pk):
+    from . import prep
+
+    rx = _rx(request, pk)
+    try:
+        prep.accept_all(rx, request.POST.get("kind", ""), by=request.user)
+    except services.PrescriptionError as e:
+        return _error(request, rx, e)
+    return _builder(request, rx)
+
+
+@require_POST
+@require_perm("prescription.write")
+@desk_unlocked
+def suggestion_hide(request, pk):
+    from . import prep
+
+    rx = _rx(request, pk)
+    prep.hide(rx.doctor, request.POST.get("key", "")[:160])
+    return _builder(request, rx)
+
+
+@require_perm("prescription.write")
+def learned(request):
+    """What the suggestions learned for one doctor, and the doctor's control over it: switch off, hide / bring back a
+    drug, start again from today."""
+    from apps.doctors.services import current_doctor
+
+    from . import prep
+    from .models import PrescribingPreference
+
+    doctor = current_doctor(request)
+    pref = PrescribingPreference.for_doctor(doctor)
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        key = request.POST.get("key", "")[:160]
+        if action == "off":
+            prep.set_enabled(doctor, False)
+        elif action == "on":
+            prep.set_enabled(doctor, True)
+        elif action == "hide":
+            prep.hide(doctor, key)
+        elif action == "unhide":
+            prep.unhide(doctor, key)
+        elif action == "reset":
+            prep.reset(doctor)
+        audit.log("prescription.suggestions", request=request, target=doctor, summary=action)
+        return redirect(f"{reverse('prescriptions:learned')}?doctor={doctor.pk}")
+    pref.refresh_from_db()
+    rows = prep.learned(doctor, pref)
+    ctx = {
+        "doctor": doctor, "doctors": active_doctors(request.organization), "pref": pref, "rows": rows,
+        "min_support": prep.MIN_SUPPORT,
+        "hidden": _hidden_names(request.organization, pref.hidden),
+    }  # fmt: skip
+    return render(request, "prescriptions/learned.html", ctx)
+
+
+def _hidden_names(org, keys):
+    """[(key, drug name)] for the suggestion keys a doctor hid ("d<pk>" = a catalog drug, "n<name>" = typed text)."""
+    ids = [int(k[1:]) for k in keys if k.startswith("d") and k[1:].isdigit()]
+    names = dict(Drug.objects.filter(organization=org, pk__in=ids).values_list("pk", "name"))
+    out = []
+    for k in keys:
+        if k.startswith("d") and k[1:].isdigit():
+            out.append((k, names.get(int(k[1:]), k)))
+        else:
+            out.append((k, k[1:]))
+    return out

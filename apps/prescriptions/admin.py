@@ -4,6 +4,7 @@ from simple_history.admin import SimpleHistoryAdmin
 from .models import (
     DosePhrase,
     Drug,
+    PrescribingPreference,
     Prescription,
     PrescriptionItem,
     PrescriptionRequest,
@@ -65,3 +66,9 @@ class TemplateItemInline(admin.TabularInline):
 class PrescriptionTemplateAdmin(admin.ModelAdmin):
     list_display = ("name", "doctor", "organization", "usage_count")
     inlines = [TemplateItemInline]
+
+
+@admin.register(PrescribingPreference)
+class PrescribingPreferenceAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "organization", "enabled", "learn_since")
+    raw_id_fields = ("doctor",)

@@ -96,7 +96,10 @@ def _next_order(rx):
     return (rx.items.aggregate(m=Max("order"))["m"] or 0) + 1
 
 
-def add_item(rx, *, drug=None, drug_name="", instructions=None, duration=None, form=None, needs_review=False):
+def add_item(
+    rx, *, drug=None, drug_name="", instructions=None, duration=None, form=None, needs_review=False, source="",
+    source_reason="",
+):  # fmt: skip
     _require_draft(rx)
     name = (drug.name if drug else drug_name).strip()
     if not name:
@@ -111,6 +114,8 @@ def add_item(rx, *, drug=None, drug_name="", instructions=None, duration=None, f
         duration=duration if duration is not None else (drug.default_duration if drug else ""),
         order=_next_order(rx),
         needs_review=needs_review,
+        source=source,
+        source_reason=source_reason[:200],
     )
 
 
