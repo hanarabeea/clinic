@@ -202,6 +202,12 @@ def test_almost_every_url_is_gated():
             "accounts:password_reset_complete",
             "messaging:whatsapp_webhook",
             "organizations:public_logo",
+            # your own two-step sign-in (any signed-in person) and the code page after the password
+            "accounts:two_factor",
+            "accounts:two_factor_verify",
+            # installing the site on a phone: no data
+            "manifest",
+            "service_worker",
             *PUBLIC_PATIENT_PAGES,
         ]
     )

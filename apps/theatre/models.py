@@ -331,6 +331,10 @@ class Newborn(TenantScopedModel):
     status = models.CharField(_("الحالة"), max_length=10, choices=NewbornStatus.choices, default=NewbornStatus.WELL)
     notes = models.CharField(_("ملاحظات"), max_length=300, blank=True)
     is_removed = models.BooleanField(default=False)  # recorded by mistake: kept, out of every count
+    # the baby's own patient file, when the center follows the baby (plan 15 §3.7)
+    patient = models.OneToOneField(
+        "patients.Patient", null=True, blank=True, on_delete=models.PROTECT, related_name="newborn_record"
+    )
 
     history = HistoricalRecords()
 

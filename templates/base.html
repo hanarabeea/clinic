@@ -63,6 +63,7 @@
         <span class="block max-w-36 truncate text-sm leading-5 font-semibold">{{ request.user.full_name }}</span>
         <span class="block text-[11px] leading-4 text-stone-500">{{ current_membership.role_name }}</span>
       </span>
+      <a href="{% url 'accounts:two_factor' %}" class="btn-icon" title="{% translate 'التحقق بخطوتين' %}" aria-label="{% translate 'التحقق بخطوتين' %}">{% icon "shield-check" "size-5" %}</a>
       <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
         <button type="submit" class="btn-icon" title="{% translate 'تسجيل الخروج' %}" aria-label="{% translate 'تسجيل الخروج' %}">{% icon "sign-out" "size-5 rtl:-scale-x-100" %}</button>

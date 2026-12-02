@@ -1,10 +1,13 @@
 from django.contrib import admin
 from django.urls import include, path
 
+from apps.core import views as core_views
 from apps.core.health import healthz
 
 urlpatterns = [
     path("healthz/", healthz, name="healthz"),
+    path("manifest.webmanifest", core_views.manifest, name="manifest"),
+    path("sw.js", core_views.service_worker, name="service_worker"),
     path("", include("apps.dashboard.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("org/", include("apps.organizations.urls")),

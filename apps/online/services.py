@@ -368,3 +368,19 @@ def patient_move(link, appt, key: str):
         return booking.reschedule(appt, by=None, new_start_at=choice.start_at, reason=_("المريض غيّر من اللينك"))
     except booking.BookingError as e:
         raise OnlineError(_("الميعاد ده اتحجز في نفس اللحظة، اختار ميعاد تاني.")) from e
+
+
+# --- housekeeping ---------------------------------------------------------------------------------------------------
+
+KEEP_DAYS = 30
+
+
+def purge(now=None) -> int:
+    """Booking codes and WhatsApp booking conversations older than `KEEP_DAYS` are deleted (they hold a phone and a
+    name for a moment of booking; the booking itself is the record). Run daily by the scheduler."""
+    from .models import BotSession
+
+    cutoff = (now or timezone.now()) - timedelta(days=KEEP_DAYS)
+    codes = BookingCode.objects.filter(created_at__lt=cutoff).delete()[0]
+    chats = BotSession.objects.filter(created_at__lt=cutoff).delete()[0]
+    return codes + chats

@@ -63,6 +63,8 @@
       {% if patient.guardian_name %}<div class="flex justify-between"><dt class="text-stone-600">{% translate "ولي الأمر" %}</dt><dd>{{ patient.guardian_name }}</dd></div>{% endif %}
       {% if patient.address %}<div class="flex justify-between"><dt class="text-stone-600">{% translate "العنوان" %}</dt><dd>{{ patient.address }}</dd></div>{% endif %}
       <div class="flex justify-between"><dt class="text-stone-600">{% translate "موافقة الرسايل" %}</dt><dd>{% if patient.messaging_consent %}<span class="badge bg-green-50 text-green-800">{% translate "موافق" %}</span>{% else %}<span class="badge bg-amber-50 text-amber-900">{% translate "مش موافق، مفيش رسايل هتتبعتله" %}</span>{% endif %}</dd></div>
+      {% if patient.mother_id %}<div class="flex justify-between"><dt class="text-stone-600">{% translate "الأم" %}</dt><dd><a class="link" href="{% url 'patients:detail' patient.mother_id %}">{{ patient.mother.full_name }}</a></dd></div>{% endif %}
+      {% with kids=patient.children.all %}{% if kids %}<div class="flex justify-between gap-3"><dt class="text-stone-600">{% translate "الأطفال" %}</dt><dd class="text-end">{% for k in kids %}<a class="link" href="{% url 'patients:detail' k.pk %}">{{ k.full_name }}</a>{% if not forloop.last %}، {% endif %}{% endfor %}</dd></div>{% endif %}{% endwith %}
     </dl>
     {% if patient.notes %}<p class="mt-3 border-t border-stone-100 pt-3 text-sm text-stone-600">{{ patient.notes }}</p>{% endif %}
   </section>

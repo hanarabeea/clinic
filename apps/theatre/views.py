@@ -450,6 +450,20 @@ def newborn_remove(request, pk):
     return _section(request, _op(request, baby.operation_id), "newborns", error)
 
 
+@require_POST
+@require_perm("patient.edit_basic")
+def newborn_file(request, pk):
+    """Open the baby's own patient file (plan 15 §3.7), then go to it."""
+    baby = get_object_or_404(Newborn.objects.for_org(request.organization).select_related("operation"), pk=pk)
+    try:
+        child = services.open_newborn_file(baby, by=request.user, name=request.POST.get("name", ""))
+    except services.TheatreError as e:
+        messages.error(request, str(e))
+        return redirect("theatre:operation", pk=baby.operation_id)
+    audit.log("patient.newborn_file", request=request, target=child)
+    return redirect("patients:detail", pk=child.pk)
+
+
 # --- the surgeon's note (medical: clinical.view / clinical.edit) -----------------------------------------------
 
 

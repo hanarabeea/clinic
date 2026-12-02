@@ -148,7 +148,7 @@ class ClinicRoleForm(forms.ModelForm):
 
     class Meta:
         model = ClinicRole
-        fields = ["name", "description", "start_screen"]
+        fields = ["name", "description", "start_screen", "require_two_factor"]
 
     def __init__(self, *args, **kwargs):
         from apps.core.navigation import WORK_SCREENS

@@ -162,7 +162,10 @@ def member_edit(request, pk):
             request, _("البيانات اتحفظت.") if "password" not in changed else _("البيانات وكلمة السر اتحفظوا.")
         )
         return redirect("accounts:users")
-    return render(request, "accounts/member_edit.html", {"member": m, "form": form}, status=400 if form.errors else 200)
+    from . import twofactor
+
+    ctx = {"member": m, "form": form, "two_factor_on": twofactor.is_on(user)}
+    return render(request, "accounts/member_edit.html", ctx, status=400 if form.errors else 200)
 
 
 @require_POST
@@ -306,6 +309,7 @@ def role_edit(request, pk=None):
             description=form.cleaned_data["description"],
             perms=wanted,
             start_screen=asked,
+            require_two_factor=form.cleaned_data["require_two_factor"],
         )
         audit.log(
             "role.updated" if pk else "role.created",

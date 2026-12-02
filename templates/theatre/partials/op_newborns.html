@@ -13,6 +13,16 @@ after that this part is read-only.{% endcomment %}
       <span class="num text-stone-600" dir="ltr">{{ b.born_at|ampm }}</span>
       <span class="{% if b.status == 'stillborn' %}font-semibold text-red-700{% elif b.status == 'nicu' %}font-semibold text-amber-800{% else %}text-stone-600{% endif %}">{{ b.get_status_display }}</span>
       {% if b.notes %}<span class="text-stone-700">{{ b.notes }}</span>{% endif %}
+      {% if b.patient_id %}
+      {% if can.patient_view_basic %}<a class="link text-xs font-semibold" href="{% url 'patients:detail' b.patient_id %}">{% icon "user" "size-3.5" %} {% translate "ملف المولود" %}</a>{% endif %}
+      {% elif b.is_alive and can.patient_edit_basic %}
+      <form method="post" action="{% url 'theatre:newborn_file' b.pk %}" class="flex items-center gap-1">
+        {% csrf_token %}
+        <label class="sr-only" for="nb-name-{{ b.pk }}">{% translate "اسم المولود" %}</label>
+        <input id="nb-name-{{ b.pk }}" name="name" class="input min-h-8 w-40 py-1 text-xs" placeholder="{% translate 'الاسم (لو اتسمى)' %}" dir="auto">
+        <button class="btn-secondary min-h-8 px-2.5 py-1 text-xs">{% icon "user-plus" "size-3.5" %}{% translate "افتح ملف للمولود" %}</button>
+      </form>
+      {% endif %}
       {% if can.theatre_operate and not op.delivery_closed and editable %}
       <button type="button" class="btn-icon ms-auto size-7 hover:bg-red-50 hover:text-red-700" aria-label="{% translate 'شيل المولود ده' %}"
               hx-post="{% url 'theatre:newborn_remove' b.pk %}" hx-target="#op-newborns" hx-swap="outerHTML" hx-confirm="{% translate 'اتسجل بالغلط؟ هيتشال من العملية.' %}">{% icon "x" "size-4" %}</button>

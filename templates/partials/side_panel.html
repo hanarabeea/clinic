@@ -32,6 +32,7 @@
       <span class="block truncate text-sm font-semibold text-white">{{ request.user.full_name }}</span>
       <span class="block truncate text-[11px] leading-4 text-white/50">{{ current_membership.role_name }}</span>
     </span>
+    <a href="{% url 'accounts:two_factor' %}" class="flex size-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white" title="{% translate 'التحقق بخطوتين' %}" aria-label="{% translate 'التحقق بخطوتين' %}">{% icon "shield-check" "size-5" %}</a>
     <form method="post" action="{% url 'accounts:logout' %}">
       {% csrf_token %}
       <button type="submit" class="flex size-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white" title="{% translate 'تسجيل الخروج' %}" aria-label="{% translate 'تسجيل الخروج' %}">

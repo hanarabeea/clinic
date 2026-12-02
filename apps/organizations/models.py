@@ -77,6 +77,8 @@ class ClinicRole(BaseModel):
     # out like a program of its own with no side menu. Blank = the whole system. Layout only: access stays with
     # `permissions`.
     start_screen = models.CharField(_("شاشة العمل"), max_length=20, blank=True)
+    # its people must turn on two-step sign-in before they can use the system (plan 15 §5.1)
+    require_two_factor = models.BooleanField(_("لازم التحقق بخطوتين"), default=False)
 
     class Meta:
         verbose_name = _("دور")

@@ -98,6 +98,7 @@ results so the doctor sees it before adding.
 | 25 | 3.1, 3.2, 3.4, 3.5 | OB/GYN depth. |
 | 26 | 4.1 – 4.4 | Patients self-serve. |
 | 27 | 2.7 (rule-based), 5.5, 5.6 | The "later" items that need no outside decision. |
+| 28 | 5.1, 3.7, 5.4 (install), clean-up | Security and small gaps, chosen by the team ("do what's right"). |
 | later | 2.7, 2.8, 3.6, 3.7, 4.5, 4.6, 5.x | Each needs an outside decision (provider, legal, accountant) or is large. |
 
 ### Phase 21: Definition of Done
@@ -191,6 +192,15 @@ results so the doctor sees it before adding.
   hour of arrival, finished visits only (report.finance).
 - When switched on, the owner gets one summary a night (WhatsApp and / or e-mail) after the chosen hour, numbers only.
 - Quality gates green; `tests/test_phase27.py`.
+
+### Phase 28: Definition of Done
+
+- Two-step sign-in with an authenticator app: optional per person, required per role; a code works once, recovery
+  codes once each, 5 wrong codes sign the session out, an admin can switch it off for a lost phone.
+- Booking codes and WhatsApp booking chats are deleted after 30 days.
+- A live newborn gets her own patient file linked to her mother, once; merges keep the links.
+- The site installs on a phone (manifest + a service worker that caches nothing).
+- Quality gates green; `tests/test_phase28.py`.
 
 ## Open questions for the owner
 

@@ -1293,3 +1293,28 @@ gotchas and conventions introduced in that phase.
   (`digest_email`), event SYSTEM, dedupe key `digest:<org>:<yyyymmdd>:<channel>:<to>`. Off by default; Settings →
   الرسايل → "ملخص الليل لصاحب العيادة".
 - Tests: `tests/test_phase27.py`.
+
+## Security, newborn file, phone install notes (Phase 28, 2026-12-01)
+- Plan 15 §5.1, §3.7, §5.4 (picked by the owner's "do what's right and missing"): none needs an outside decision.
+- **Two-step sign-in** (`apps/accounts/twofactor.py`, no new library): TOTP per RFC 6238 (SHA1, 30 s, 6 digits,
+  ±1 step; pinned by the RFC's test vectors), a code is accepted once (`TwoFactor.last_step`), 8 one-time recovery
+  codes stored as HMACs, the secret Fernet-encrypted. Set-up = "enter a setup key" in Google / Microsoft Authenticator
+  (no QR library is installed; the `otpauth://` link is shown too). `TwoFactorMiddleware` (after
+  CurrentOrganizationMiddleware) holds a session signed in with the password on `accounts:two_factor_verify` until the
+  code is given (HTMX gets `HX-Redirect`); its state is read **once at sign-in** into the session
+  (`user_logged_in` → `two_factor_state`), so pages cost no extra query. 5 wrong codes in 15 minutes sign the session
+  out. `ClinicRole.require_two_factor` (role editor): its people are sent to the set-up page until it is on and can't
+  switch it off. Own page `accounts:two_factor` (shield icon next to sign-out); `accounts:member_two_factor_off`
+  (user.manage, member edit page) for a lost phone. Audit: `user.two_factor_*`.
+- **Clean-up**: `online.services.purge()` (scheduler job `online_purge`, daily) deletes booking codes and WhatsApp
+  booking chats older than 30 days: they are not records, the booking is.
+- **Newborn's own file**: `theatre.services.open_newborn_file(baby, by, name)` → a patient file (`Patient.mother`,
+  `Newborn.patient` OneToOne): gender, birth date, the mother's phone / WhatsApp / e-mail / consent / address; once
+  per baby, never for a stillbirth or a removed row. Button "افتح ملف للمولود" on the operation's newborn tab
+  (`theatre:newborn_file`, patient.edit_basic); the patient page shows الأم / الأطفال. A merge moves children to the kept
+  mother and a baby's birth record to the kept file.
+- **Install on a phone**: `/manifest.webmanifest` and `/sw.js` (`apps/core/views.py`, public, no data; the service
+  worker caches nothing, on purpose: pages hold medical data), icons `static/img/app-192.png` / `app-512.png`,
+  `<link rel="manifest">` + theme colour in `base_page.html`. Chrome on Android: menu → "Install app".
+- Tests: `tests/test_phase28.py`. `test_permission_matrix` lists the two-step pages and the manifest / worker as the
+  only new URLs without a named permission.

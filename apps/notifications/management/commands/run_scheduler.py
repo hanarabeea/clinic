@@ -57,6 +57,8 @@ JOBS = [
     ("gyn_reminders", timedelta(hours=6), lambda now: _gyn_reminders(now)),
     # the owner's nightly summary, once a day after the clinic's hour
     ("owner_digest", timedelta(minutes=15), lambda now: _owner_digest(now)),
+    # booking codes and WhatsApp booking chats are not kept beyond a month
+    ("online_purge", timedelta(days=1), lambda now: _online_purge(now)),
     # a waiting-list offer nobody answered passes to the next patient; past waiting-list requests close
     ("waitlist", timedelta(minutes=1), lambda now: _waitlist(now)),
 ]
@@ -66,6 +68,12 @@ def _waitlist(now):
     from apps.scheduling import waitlist
 
     waitlist.run(now)
+
+
+def _online_purge(now):
+    from apps.online import services as online
+
+    online.purge(now)
 
 
 def _owner_digest(now):

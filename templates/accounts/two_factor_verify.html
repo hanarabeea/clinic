@@ -1,0 +1,16 @@
+{% extends "base_auth.html" %}
+{% load i18n %}
+{% block title %}{% translate "كود الدخول" %}{% endblock %}
+{% block card %}
+{% if messages %}{% for m in messages %}<p class="notice {% if m.tags == 'error' %}notice-danger{% else %}notice-info{% endif %} mb-3" role="alert"><span>{{ m }}</span></p>{% endfor %}{% endif %}
+<form method="post" class="space-y-4">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <p class="text-sm text-stone-700">{% translate "اكتب الكود اللي ظاهر في تطبيق التحقق على موبايلك." %}</p>
+  <label class="form-field"><span>{% translate "الكود" %}</span>
+    <input name="code" class="input num text-center text-xl tracking-[0.4em]" inputmode="numeric" autocomplete="one-time-code" maxlength="12" dir="ltr" required autofocus></label>
+  <button class="btn-primary w-full">{% translate "دخول" %}</button>
+  <p class="text-xs text-stone-500">{% translate "الموبايل مش معاك؟ اكتب كود من الأكواد الاحتياطية بدل الكود." %}</p>
+</form>
+<form method="post" action="{% url 'accounts:logout' %}" class="mt-3 text-center">{% csrf_token %}<button class="link text-xs">{% translate "خروج" %}</button></form>
+{% endblock %}

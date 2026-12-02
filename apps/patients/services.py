@@ -113,6 +113,12 @@ def merge_patients(primary: Patient, duplicate: Patient, *, by=None) -> Patient:
     if staying.count() > 1:
         raise MergeError(_("الملفين مسجلين إقامة دلوقتي. سجّل خروج واحد منهم الأول."))
 
+    # a mother's children point to the kept file; a baby's birth record follows her (unless the kept file has one)
+    Patient.objects.filter(mother=duplicate).update(mother=primary)
+    from apps.theatre.models import Newborn
+
+    if not Newborn.objects.filter(patient=primary).exists():
+        Newborn.objects.filter(patient=duplicate).update(patient=primary)
     # every row moves, the hidden ones too (they are part of the record)
     Allergy.all_objects.filter(patient=duplicate).update(patient=primary)
     ChronicCondition.all_objects.filter(patient=duplicate).update(patient=primary)

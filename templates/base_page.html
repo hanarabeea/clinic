@@ -14,6 +14,12 @@
   <link rel="icon" type="image/png" href="{% static 'img/icon.png' %}">
   {% endif %}
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {# installable on a phone (plan 15 §5.4): opens full screen like a program; nothing is kept offline #}
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="{{ brand_settings.dark_color|default:'#24131E' }}">
+  <link rel="apple-touch-icon" href="{% static 'img/app-192.png' %}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   {% with s=brand_settings %}{% if s %}
   {# The clinic's colours (Settings, validated #RRGGBB) replace the theme's three inputs; app.css derives the rest #}
   {# (hover, soft tint, tinted greys). The neutral colour is only a light page tint so text always stays readable. #}
@@ -35,6 +41,7 @@
   {% endif %}{% endwith %}
   <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
   <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+  <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }</script>
 </head>
 <body class="min-h-screen" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   {% block body %}{% endblock %}

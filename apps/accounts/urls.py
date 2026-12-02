@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import twofactor_views, views
 
 app_name = "accounts"
 
@@ -21,4 +21,7 @@ urlpatterns = [
     path("roles/new/", views.role_edit, name="role_new"),
     path("roles/<int:pk>/", views.role_edit, name="role_edit"),
     path("roles/<int:pk>/delete/", views.role_delete, name="role_delete"),
+    path("two-factor/", twofactor_views.setup, name="two_factor"),
+    path("two-factor/verify/", twofactor_views.verify, name="two_factor_verify"),
+    path("users/<int:pk>/two-factor/off/", twofactor_views.member_off, name="member_two_factor_off"),
 ]

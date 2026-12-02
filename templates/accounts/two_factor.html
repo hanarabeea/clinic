@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "التحقق بخطوتين" %}{% endblock %}
+{% block content %}
+{% comment %}Your own two-step sign-in: off → a key for the authenticator app → the first code turns it on and shows the
+recovery codes once. On: new recovery codes, or switch it off (password + a code; not when the role requires it).{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "التحقق بخطوتين" %}</h1>
+    <p class="page-sub">{% translate "بعد كلمة السر بتكتب كود من 6 أرقام من تطبيق على موبايلك. لو حد عرف كلمة السر، مش هيقدر يدخل من غير الموبايل." %}</p>
+  </div>
+</div>
+<div class="max-w-2xl space-y-4">
+  {% if required and not tf.is_on %}
+  <p class="notice notice-warn" role="alert">{% icon "warning" "size-5 shrink-0" %}<span>{% translate "دورك في العيادة لازم يكون عليه التحقق بخطوتين. ظبطه عشان تقدر تكمل." %}</span></p>
+  {% endif %}
+
+  {% if recovery_codes %}
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "أكواد احتياطية: اكتبها واحفظها دلوقتي" %}</h2>
+    <p class="text-sm text-stone-600">{% translate "لو الموبايل ضاع، كل كود منهم يدخلك مرة واحدة. مش هتظهر تاني." %}</p>
+    <ul class="grid grid-cols-2 gap-2 sm:grid-cols-4" dir="ltr">
+      {% for c in recovery_codes %}<li class="num rounded-lg bg-stone-50 px-3 py-2 text-center font-semibold tracking-wider">{{ c }}</li>{% endfor %}
+    </ul>
+    {% if next and next != "/" %}<a class="btn-primary" href="{{ next }}">{% translate "كمّل" %}</a>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if not tf %}
+  <section class="card space-y-3 p-4">
+    <p class="flex items-center gap-2 font-semibold">{% icon "shield-check" "size-5 text-stone-500" %}{% translate "مقفول" %}</p>
+    <ol class="list-decimal space-y-1 ps-5 text-sm text-stone-700">
+      <li>{% translate "نزّل على موبايلك Google Authenticator أو Microsoft Authenticator." %}</li>
+      <li>{% translate "اضغط «ابدأ» تحت، وهيظهرلك مفتاح تكتبه في التطبيق." %}</li>
+      <li>{% translate "اكتب الكود اللي هيطلع في التطبيق." %}</li>
+    </ol>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="begin"><input type="hidden" name="next" value="{{ next }}"><button class="btn-primary">{% translate "ابدأ" %}</button></form>
+  </section>
+  {% elif not tf.is_on %}
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "ضيف الحساب في التطبيق" %}</h2>
+    <p class="text-sm text-stone-700">{% translate "في التطبيق: «+» ثم «إدخال مفتاح الإعداد» (Enter a setup key)، اكتب أي اسم للحساب، والمفتاح ده، ونوعه «حسب الوقت»:" %}</p>
+    <p class="num rounded-lg bg-stone-50 px-3 py-3 text-center text-lg font-bold tracking-widest select-all" dir="ltr">{{ key }}</p>
+    <details class="text-xs text-stone-500"><summary class="cursor-pointer">{% translate "لينك الإعداد (للتطبيقات اللي بتقبله)" %}</summary><p class="mt-1 break-all" dir="ltr">{{ uri }}</p></details>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+      {% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="next" value="{{ next }}">
+      <label class="form-field"><span>{% translate "الكود اللي في التطبيق" %}</span>
+        <input name="code" class="input num w-40 text-center text-lg tracking-widest" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" required autofocus></label>
+      <button class="btn-primary">{% translate "فعّل" %}</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="card space-y-3 p-4">
+    <p class="flex items-center gap-2 font-semibold text-green-800">{% icon "shield-check" "size-5" %}{% translate "شغال" %}</p>
+    <p class="text-sm text-stone-600">{% blocktranslate count n=codes_left %}فاضل كود احتياطي واحد.{% plural %}فاضل {{ n }} أكواد احتياطية.{% endblocktranslate %}</p>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+      {% csrf_token %}<input type="hidden" name="action" value="codes">
+      <label class="form-field"><span>{% translate "كود من التطبيق" %}</span><input name="code" class="input num w-40 text-center" inputmode="numeric" maxlength="6" dir="ltr" required></label>
+      <button class="btn-secondary">{% translate "أكواد احتياطية جديدة" %}</button>
+    </form>
+  </section>
+  {% if not required %}
+  <section class="card space-y-3 p-4">
+    <h2 class="section-title">{% translate "إيقاف التحقق بخطوتين" %}</h2>
+    <form method="post" class="flex flex-wrap items-end gap-2">
+      {% csrf_token %}<input type="hidden" name="action" value="off">
+      <label class="form-field"><span>{% translate "كلمة السر" %}</span><input name="password" type="password" class="input" autocomplete="current-password" required></label>
+      <label class="form-field"><span>{% translate "كود من التطبيق" %}</span><input name="code" class="input num w-40 text-center" inputmode="numeric" maxlength="6" dir="ltr" required></label>
+      <button class="btn-danger">{% translate "إيقاف" %}</button>
+    </form>
+  </section>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

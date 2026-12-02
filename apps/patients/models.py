@@ -79,6 +79,10 @@ class Patient(TenantScopedModel):
     notes = models.TextField(_("ملاحظات إدارية"), blank=True)
     custom_fields = models.JSONField(default=dict, blank=True)
     no_show_count = models.PositiveIntegerField(default=0, editable=False)
+    # a baby born in the center gets her own file linked to her mother (plan 15 §3.7)
+    mother = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="children", verbose_name=_("الأم")
+    )
     merged_into = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="merged_duplicates"
     )

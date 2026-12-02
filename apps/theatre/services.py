@@ -713,3 +713,30 @@ DEFAULT_PROCEDURES = [
     ("منظار بطني", "Laparoscopy", "", 90, 0, _FULL),
     ("استئصال رحم", "Hysterectomy", "", 150, 0, _FULL),
 ]
+
+
+@transaction.atomic
+def open_newborn_file(baby, *, by, name=""):
+    """The baby gets her own patient file (first visit, vaccinations), linked to the mother: same phone and message
+    consent, born on the newborn row's day. Once only; never for a stillbirth or a row recorded by mistake."""
+    from apps.patients import services as patients
+    from apps.patients.models import Patient
+
+    baby = Newborn.objects.select_for_update().select_related("operation__patient").get(pk=baby.pk)
+    if baby.is_removed or not baby.is_alive:
+        raise TheatreError(_("المولود ده مالوش ملف."))
+    if baby.patient_id:
+        raise TheatreError(_("المولود ده ليه ملف بالفعل."))
+    mother = baby.operation.patient
+    full_name = " ".join((name or "").split()) or _("مولود %(m)s") % {"m": mother.full_name}
+    instance = Patient(
+        organization=mother.organization, full_name=full_name[:150], gender=baby.sex,
+        date_of_birth=timezone.localtime(baby.born_at, CAIRO).date(), phone=mother.phone,
+        whatsapp=mother.whatsapp or mother.phone, email=mother.email or "", messaging_consent=mother.messaging_consent,
+        mother=mother, address=getattr(mother, "address", "") or "",
+    )  # fmt: skip
+    child = patients.create_patient(mother.organization, instance, by=by)
+    baby.patient = child
+    baby._history_user = by
+    baby.save(update_fields=["patient", "updated_at"])
+    return child

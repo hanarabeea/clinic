@@ -24,4 +24,14 @@
     <a href="{% url 'accounts:users' %}" class="btn-ghost">{% translate "رجوع" %}</a>
   </div>
 </form>
+{# two-step sign-in: shown, and switched off when the phone is lost (they set it up again at the next sign-in) #}
+<div class="card mt-4 flex max-w-xl flex-wrap items-center gap-3 p-4 text-sm">
+  {% icon "shield-check" "size-5 text-stone-500" %}
+  <span class="font-semibold">{% translate "التحقق بخطوتين" %}:</span>
+  {% if two_factor_on %}<span class="badge bg-green-50 text-green-800">{% translate "شغال" %}</span>
+  <form method="post" action="{% url 'accounts:member_two_factor_off' member.pk %}" class="ms-auto" onsubmit="return confirm('{% translate "تقفل التحقق بخطوتين للموظف ده؟ استخدمها لو الموبايل ضاع." %}')">
+    {% csrf_token %}<button class="btn-ghost text-red-700">{% translate "اقفله (الموبايل ضاع)" %}</button>
+  </form>
+  {% else %}<span class="badge bg-stone-100 text-stone-700">{% translate "مقفول" %}</span>{% endif %}
+</div>
 {% endblock %}

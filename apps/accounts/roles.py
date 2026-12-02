@@ -109,7 +109,7 @@ def resolve(org, value):
 
 
 @transaction.atomic
-def save_role(role, *, name, description, perms, start_screen=None):
+def save_role(role, *, name, description, perms, start_screen=None, require_two_factor=None):
     """Create / update a role. Members' own adjustments that became redundant are dropped (a permission they were
     given that the role now has, or a removed one the role no longer has). A work screen the role's permissions don't
     open is cleared (None leaves it as it is)."""
@@ -119,6 +119,8 @@ def save_role(role, *, name, description, perms, start_screen=None):
     role.permissions = sorted(with_implied(set(perms) & ALL_PERMISSIONS))
     if start_screen is not None:
         role.start_screen = start_screen
+    if require_two_factor is not None:
+        role.require_two_factor = require_two_factor
     screen = BY_KEY.get(role.start_screen)
     if screen is None or not screen.work_screen or not screen.allowed(set(role.permissions)):
         role.start_screen = ""
