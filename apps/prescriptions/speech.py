@@ -15,7 +15,9 @@ from django.core.cache import cache
 # "ready" is remembered a minute, a failure only a few seconds: a busy moment (the model decoding) must not flip a page
 # to the online recogniser, while a stopped service is noticed quickly.
 STATUS_CACHE_SECONDS = 60
-STATUS_FAIL_CACHE_SECONDS = 5
+STATUS_FAIL_CACHE_SECONDS = 5  # busy / slow answer: ask again soon
+STATUS_OFF_CACHE_SECONDS = 60  # nothing listening (not installed or not started): don't ask on every page
+CONNECT_TIMEOUT = 0.5  # local service: a connect takes < 1 ms; Windows needs ~2 s to say "refused"
 log = logging.getLogger(__name__)
 _AR_WORD = re.compile(r"^[ء-ي]+$")
 _NORM = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ة": "ه"})
@@ -37,7 +39,7 @@ def _client(timeout):
         base_url=settings.SPEECH_URL,
         verify=str(settings.SPEECH_URL).startswith("https"),
         headers={"X-Api-Key": _key()},
-        timeout=timeout,
+        timeout=httpx.Timeout(timeout, connect=min(timeout, CONNECT_TIMEOUT)),
         transport=getattr(settings, "SPEECH_TRANSPORT", None),  # tests inject httpx.MockTransport
     )
 
@@ -48,6 +50,7 @@ def status() -> dict:
     if cached is not None:
         return cached
     result = {"ready": False, "loading": False, "error": "offline"}
+    keep = STATUS_FAIL_CACHE_SECONDS
     if _key():
         try:
             with _client(timeout=3.0) as c:
@@ -56,9 +59,14 @@ def status() -> dict:
                 result = r.json()
             else:
                 log.warning("speech service answered %s", r.status_code)
+        except (httpx.ConnectError, httpx.ConnectTimeout, ConnectionRefusedError):
+            keep = STATUS_OFF_CACHE_SECONDS
+            log.info("speech service not running")
         except (httpx.HTTPError, OSError, ValueError) as e:
             log.info("speech service unreachable (%s)", type(e).__name__)
-    cache.set("speech:status", result, STATUS_CACHE_SECONDS if result.get("ready") else STATUS_FAIL_CACHE_SECONDS)
+    else:
+        keep = STATUS_OFF_CACHE_SECONDS
+    cache.set("speech:status", result, STATUS_CACHE_SECONDS if result.get("ready") else keep)
     return result
 
 

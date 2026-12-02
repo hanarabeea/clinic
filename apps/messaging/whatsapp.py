@@ -7,6 +7,7 @@ import logging
 
 import httpx
 from django.conf import settings
+from django.core.cache import cache
 
 from .providers import ProviderResult
 
@@ -30,6 +31,12 @@ ERRORS = {
 }
 
 
+# A connect to the gateway takes well under a millisecond when it runs. Windows needs about 2 s to report "connection
+# refused" on 127.0.0.1, so without this every page that asks about WhatsApp waited 2 s while the gateway was off.
+CONNECT_TIMEOUT = 0.5
+OFFLINE_CACHE_SECONDS = 20
+
+
 def _client(timeout=15.0) -> httpx.Client:
     # The gateway is local plain HTTP: don't load TLS certificates at all. Some antivirus (Avast's aswMonFltProxy)
     # blocks reading them and turned every page that checks WhatsApp into a PermissionError.
@@ -38,7 +45,7 @@ def _client(timeout=15.0) -> httpx.Client:
         base_url=settings.WA_GATEWAY_URL,
         verify=secure,
         headers={"X-Api-Key": settings.WA_GATEWAY_KEY},
-        timeout=timeout,
+        timeout=httpx.Timeout(timeout, connect=min(timeout, CONNECT_TIMEOUT)),
         transport=getattr(settings, "WA_GATEWAY_TRANSPORT", None),  # tests inject httpx.MockTransport
     )
 
@@ -47,17 +54,26 @@ def session_id(org) -> str:
     return str(org.pk)
 
 
-def status(org) -> dict:
-    """{'state': ..., 'qr': data-uri or None, 'me': '2010...' or None}; state 'offline' if the gateway is down."""
+def status(org, *, cached=False) -> dict:
+    """{'state': ..., 'qr': data-uri or None, 'me': '2010...' or None}; state 'offline' if the gateway is down.
+    `cached`: a page that only shows the state (the home page) reuses an "offline" answer for a few seconds instead of
+    asking again on every load; the WhatsApp settings screen (QR code, connecting) always asks."""
+    offline = {"state": "offline", "qr": None, "me": None}
     if not settings.WA_GATEWAY_KEY:
-        return {"state": "offline", "qr": None, "me": None}
+        return offline
+    key = f"wa:offline:{session_id(org)}"
+    if cached and cache.get(key):
+        return offline
     try:
         with _client(timeout=3.0) as c:
             r = c.get(f"/sessions/{session_id(org)}")
             r.raise_for_status()
             return r.json()
+    except (httpx.ConnectError, httpx.ConnectTimeout, ConnectionRefusedError):
+        cache.set(key, True, OFFLINE_CACHE_SECONDS)
+        return offline
     except (httpx.HTTPError, ValueError, OSError):
-        return {"state": "offline", "qr": None, "me": None}
+        return offline
 
 
 def start(org) -> dict:

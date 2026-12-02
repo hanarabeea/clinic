@@ -16,7 +16,7 @@ def _wa_state(org):
     cfg = SendingChannelConfig.objects.filter(organization=org, kind=ChannelKind.WHATSAPP, is_active=True).first()
     if cfg is None:
         return {"state": "off", "label": "لسه متربطش"}
-    st = whatsapp.status(org).get("state")
+    st = whatsapp.status(org, cached=True).get("state")
     return {"state": st, "label": whatsapp.STATE_LABELS.get(st, st), "number": cfg.sender_identity}
 
 
