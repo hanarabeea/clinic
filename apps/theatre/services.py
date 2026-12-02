@@ -23,6 +23,8 @@ from .models import (
     AdmissionStatus,
     ChecklistItem,
     DeliveryMode,
+    LabourMode,
+    LabourRecord,
     Newborn,
     NewbornStatus,
     NoteStatus,
@@ -347,20 +349,29 @@ def close_delivery(op, *, by) -> None:
     babies = living_newborns(op)
     if not babies:
         raise TheatreError(_("سجّل المولود الأول، وبعدين اقفل العملية."))
+    # the labour record's summary, when there is one, says how she really delivered (a labour can end in a cesarean)
+    from . import labour
+
+    record = LabourRecord.objects.filter(operation=op).first()
+    if record is not None and record.is_open:
+        raise TheatreError(_("اقفل ملخص الولادة في تاب متابعة الولادة الأول."))
     pregnancy = op.pregnancy
     if pregnancy is None or not pregnancy.is_active:
         return  # nothing is being followed here (or the file was closed by hand): the newborns are the record
     alive = [b for b in babies if b.is_alive]
+    cesarean = op.procedure.delivery == DeliveryMode.CESAREAN
+    if record is not None:
+        cesarean = record.delivery_mode == LabourMode.CESAREAN
     if not alive:
         outcome = Outcome.STILLBIRTH
     else:
-        outcome = Outcome.CESAREAN if op.procedure.delivery == DeliveryMode.CESAREAN else Outcome.VAGINAL
+        outcome = Outcome.CESAREAN if cesarean else Outcome.VAGINAL
     first = babies[0]
     clinic = op.organization.settings.clinic_name_ar or op.organization.name_ar
     try:
         obstetrics.close_pregnancy(
             pregnancy, outcome=outcome, ended_on=_day(first.born_at), by=by, living_children=len(alive),
-            baby_sex=first.sex, baby_weight_g=first.weight_g, place=clinic,
+            baby_sex=first.sex, baby_weight_g=first.weight_g, place=clinic, complications=labour.outcome_detail(record),
         )  # fmt: skip
     except obstetrics.ObstetricError as e:
         raise TheatreError(str(e)) from e

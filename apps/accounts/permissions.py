@@ -43,6 +43,7 @@ DOCTOR = VIEWER | {
     "theatre.view",
     "theatre.schedule",
     "theatre.operate",
+    "labour.record",
     "admission.manage",
     "emergency.register",
     "service.order",
@@ -137,6 +138,7 @@ STOREKEEPER = {"stock.view", "stock.move", "stock.count", "purchase.view"}
 THEATRE_NURSE = {
     "theatre.view",
     "theatre.operate",
+    "labour.record",
     "admission.manage",
     "patient.view_basic",
     "pregnancy.view_basic",
@@ -182,6 +184,7 @@ PERMISSION_GROUPS = [
         ("theatre.view", "يشوف العمليات والإقامة", "جدول العمليات، صفحة العملية، مين مقيم في الغرف"),
         ("theatre.schedule", "يحجز ويأجل العمليات", "حجز عملية، تغيير الميعاد أو الغرفة، تأجيل وإلغاء"),
         ("theatre.operate", "شغل غرفة العمليات", "خطوات العملية، قايمة ما قبل العملية، الفريق، المولود، المستلزمات"),
+        ("labour.record", "متابعة الولادة (البارتوجراف)", "قراءات الولادة: الفتح والنبض والانقباضات، وملخص الولادة"),
         ("admission.manage", "دخول وخروج الغرف", "دخول مريضة غرفة إقامة وخروجها"),
     ]),
     ("الفواتير", [
@@ -268,6 +271,7 @@ IMPLIES = {
     "result.enter": {"patient.view_basic"},
     "theatre.schedule": {"theatre.view", "patient.view_basic"},
     "theatre.operate": {"theatre.view"},
+    "labour.record": {"theatre.view", "pregnancy.view_basic"},
     "admission.manage": {"theatre.view", "patient.view_basic"},
     "invoice.issue": {"invoice.view", "patient.view_basic"},
     "invoice.discount": {"invoice.view"},

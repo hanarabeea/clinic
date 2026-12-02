@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}The cervicograph (theatre.labour.Partograph): dilation in cm against the hours, the alert line from the first
+reading at 4 cm or more (1 cm an hour) and the action line 4 hours to its right. A dilation slower than the alert line
+is red and its tooltip says so. Colours are inline styles with a fallback, so the same drawing prints in the PDF.{% endcomment %}
+<svg viewBox="0 0 {{ g.width }} {{ g.height }}" class="h-auto w-full" style="direction:ltr" role="img" aria-label="{% translate 'البارتوجراف: فتح عنق الرحم مع الوقت' %}">
+  {% for y, label in g.y_ticks %}
+  <line x1="{{ g.plot.0 }}" x2="{{ g.plot.2 }}" y1="{{ y }}" y2="{{ y }}" style="stroke:#e4e4e7" stroke-width="1"/>
+  <text x="{{ g.y_label_x }}" y="{{ y }}" dy="3" text-anchor="end" font-size="10" style="fill:#57534e">{{ label }}</text>
+  {% endfor %}
+  {% for x, label, major in g.x_ticks %}
+  <line x1="{{ x }}" x2="{{ x }}" y1="{{ g.plot.1 }}" y2="{{ g.plot.3 }}" style="stroke:{% if major %}#e4e4e7{% else %}#f4f4f5{% endif %}" stroke-width="1"/>
+  {% if major %}<text x="{{ x }}" y="{{ g.x_label_y }}" text-anchor="middle" font-size="9" style="fill:#57534e">{{ label }}</text>{% endif %}
+  {% endfor %}
+  <line x1="{{ g.plot.0 }}" x2="{{ g.plot.2 }}" y1="{{ g.active_y }}" y2="{{ g.active_y }}" style="stroke:#a8a29e" stroke-width="1" stroke-dasharray="2 3"><title>{% translate "بداية المرحلة النشطة: 4 سم" %}</title></line>
+  <clipPath id="pg-clip"><rect x="{{ g.plot.0 }}" y="{{ g.plot.1 }}" width="10000" height="10000"/></clipPath>
+  <g clip-path="url(#pg-clip)">
+    {% if g.alert %}
+    <line x1="{{ g.alert.0 }}" y1="{{ g.alert.1 }}" x2="{{ g.alert.2 }}" y2="{{ g.alert.3 }}" style="stroke:#d97706" stroke-width="2"><title>{% translate "خط التنبيه" %}</title></line>
+    <text x="{{ g.alert.2 }}" y="{{ g.alert.3 }}" dy="-4" text-anchor="end" font-size="10" font-weight="700" style="fill:#b45309">{% translate "تنبيه" %}</text>
+    {% endif %}
+    {% if g.action %}
+    <line x1="{{ g.action.0 }}" y1="{{ g.action.1 }}" x2="{{ g.action.2 }}" y2="{{ g.action.3 }}" style="stroke:#b91c1c" stroke-width="2" stroke-dasharray="6 3"><title>{% translate "خط الإجراء" %}</title></line>
+    <text x="{{ g.action.2 }}" y="{{ g.action.3 }}" dy="-4" text-anchor="end" font-size="10" font-weight="700" style="fill:#b91c1c">{% translate "إجراء" %}</text>
+    {% endif %}
+  </g>
+  {% if g.line %}<polyline points="{{ g.line }}" fill="none" style="stroke:var(--color-brand, #A21E48)" stroke-width="2" stroke-linejoin="round"/>{% endif %}
+  {% for x, y, tip, late in g.marks %}
+  <g transform="translate({{ x }} {{ y }})">
+    <path d="M-5,-5 L5,5 M-5,5 L5,-5" style="stroke:{% if late %}#b91c1c{% else %}var(--color-brand, #A21E48){% endif %}" stroke-width="3" stroke-linecap="round"/>
+    <circle r="11" fill="transparent"><title>{{ tip }}</title></circle>
+  </g>
+  {% endfor %}
+</svg>

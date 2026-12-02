@@ -442,3 +442,138 @@ class Admission(TenantScopedModel):
 
     def room_charge(self, now=None):
         return self.nightly_rate * self.nights(now)
+
+
+# --- labour record / partograph (plan 15 §3.6) -----------------------------------------------------------------
+
+
+class LabourMode(models.TextChoices):
+    SPONTANEOUS = "spontaneous", _("طبيعي تلقائي")
+    VACUUM = "vacuum", _("شفاط")
+    FORCEPS = "forceps", _("جفت")
+    BREECH = "breech", _("مقعدي")
+    CESAREAN = "cesarean", _("قيصري بعد ولادة متعسرة")
+
+
+class Perineum(models.TextChoices):
+    INTACT = "intact", _("سليم")
+    EPISIOTOMY = "episiotomy", _("شق جانبي (عجان)")
+    FIRST = "first", _("تمزق درجة أولى")
+    SECOND = "second", _("تمزق درجة تانية")
+    THIRD = "third", _("تمزق درجة تالتة")
+    FOURTH = "fourth", _("تمزق درجة رابعة")
+
+
+class Liquor(models.TextChoices):
+    INTACT = "I", _("الكيس سليم")
+    CLEAR = "C", _("المية رايقة")
+    MECONIUM = "M", _("فيها عقي")
+    BLOOD = "B", _("فيها دم")
+    ABSENT = "A", _("مفيش مية")
+
+
+class LabourRecord(TenantScopedModel):
+    """The labour of one delivery: observations over time (the partograph) and, once she delivered, the summary.
+    Open while she is in labour; closed with the summary, then fixed (a mistake is a removed observation, never an
+    edit). Nothing derived (active phase, alert / action lines, stage lengths) is stored: `theatre.labour` reads it
+    from the observations every time."""
+
+    operation = models.OneToOneField(Operation, on_delete=models.PROTECT, related_name="labour")
+    started_at = models.DateTimeField(_("بداية المتابعة"), default=timezone.now)
+    membranes_ruptured_at = models.DateTimeField(_("نزول المية"), null=True, blank=True)
+    full_dilation_at = models.DateTimeField(_("فتح كامل"), null=True, blank=True)  # blank: the first 10 cm reading
+    delivery_mode = models.CharField(_("طريقة الولادة"), max_length=12, choices=LabourMode.choices, blank=True)
+    placenta_at = models.DateTimeField(_("نزول المشيمة"), null=True, blank=True)
+    placenta_complete = models.BooleanField(_("المشيمة كاملة"), null=True, blank=True)
+    oxytocin_third_stage = models.BooleanField(_("أوكسيتوسين في المرحلة التالتة"), null=True, blank=True)
+    blood_loss_ml = models.PositiveIntegerField(
+        _("الدم المفقود (مل)"), null=True, blank=True, validators=[MaxValueValidator(10000)]
+    )
+    perineum = models.CharField(_("العجان"), max_length=12, choices=Perineum.choices, blank=True)
+    summary_notes = models.TextField(_("ملاحظات الولادة"), blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    started_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("متابعة ولادة")
+        verbose_name_plural = _("متابعات الولادة")
+        indexes = [models.Index(fields=["organization", "closed_at"])]
+
+    def __str__(self):
+        return f"{self.operation}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.closed_at is None
+
+
+class LabourObservation(TenantScopedModel):
+    """One look at her: any of the values may be blank (the fetal heart is heard every half hour, the cervix
+    examined every few hours). Taken back by `is_removed`, never deleted or edited."""
+
+    record = models.ForeignKey(LabourRecord, on_delete=models.PROTECT, related_name="observations")
+    at = models.DateTimeField(_("الوقت"), default=timezone.now)
+    dilation_cm = models.PositiveSmallIntegerField(
+        _("فتح عنق الرحم (سم)"), null=True, blank=True, validators=[MaxValueValidator(10)]
+    )
+    descent_fifths = models.PositiveSmallIntegerField(
+        _("الرأس فوق الحوض (أخماس)"), null=True, blank=True, validators=[MaxValueValidator(5)]
+    )
+    contractions_per_10 = models.PositiveSmallIntegerField(
+        _("انقباضات في 10 دقايق"), null=True, blank=True, validators=[MaxValueValidator(10)]
+    )
+    contraction_seconds = models.PositiveSmallIntegerField(
+        _("مدة الانقباضة (ثانية)"), null=True, blank=True, validators=[MaxValueValidator(180)]
+    )
+    fetal_heart_rate = models.PositiveSmallIntegerField(
+        _("نبض الجنين"), null=True, blank=True, validators=[MinValueValidator(50), MaxValueValidator(240)]
+    )
+    liquor = models.CharField(_("المية"), max_length=1, choices=Liquor.choices, blank=True)
+    moulding = models.PositiveSmallIntegerField(
+        _("تراكب عظام الرأس"), null=True, blank=True, validators=[MaxValueValidator(3)]
+    )
+    pulse = models.PositiveSmallIntegerField(
+        _("نبض الأم"), null=True, blank=True, validators=[MinValueValidator(30), MaxValueValidator(220)]
+    )
+    bp_systolic = models.PositiveSmallIntegerField(
+        _("الضغط الانقباضي"), null=True, blank=True, validators=[MinValueValidator(50), MaxValueValidator(260)]
+    )
+    bp_diastolic = models.PositiveSmallIntegerField(
+        _("الضغط الانبساطي"), null=True, blank=True, validators=[MinValueValidator(20), MaxValueValidator(180)]
+    )
+    temperature_c = models.DecimalField(
+        _("الحرارة"), max_digits=3, decimal_places=1, null=True, blank=True,
+        validators=[MinValueValidator(34), MaxValueValidator(43)],
+    )  # fmt: skip
+    oxytocin = models.CharField(_("الطلق الصناعي"), max_length=60, blank=True)
+    drugs = models.CharField(_("أدوية ومحاليل"), max_length=200, blank=True)
+    note = models.CharField(_("ملاحظة"), max_length=300, blank=True)
+    recorded_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    is_removed = models.BooleanField(default=False)
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("قراءة ولادة")
+        verbose_name_plural = _("قراءات الولادة")
+        ordering = ["at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(bp_systolic__isnull=True)
+                | Q(bp_diastolic__isnull=True)
+                | Q(bp_systolic__gt=models.F("bp_diastolic")),
+                name="labour_bp_systolic_above_diastolic",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.record_id} @ {self.at:%Y-%m-%d %H:%M}"

@@ -16,6 +16,8 @@ from apps.clinical import services as clinical
 from apps.clinical.models import Vitals
 from apps.doctors.models import Doctor, VisitType, WorkingPeriod
 from apps.patients.models import Allergy, Gender, Patient
+from apps.prescriptions import safety
+from apps.prescriptions import services as rx_services
 from apps.scheduling import services as booking
 from apps.scheduling.models import AppointmentStatus
 
@@ -91,6 +93,10 @@ def test_doctor_screens_are_constant_in_queries(client, clinic):
             v = clinical.start_visit(a2, by=clinic["doc"])
             Vitals.objects.create(organization=clinic["org"], visit=v, weight_kg=80, bp_systolic=120, bp_diastolic=80)
             clinical.save_field(v, "diagnosis", "برد")
+            rx = rx_services.draft_for_visit(v)  # an approved prescription: the builder's suggestions learn from it
+            for name in ("Panadol 500", "Augmentin 1g", "Otrivin"):
+                rx_services.add_item(rx, drug_name=name, instructions="قرص 3 مرات", duration="5 أيام")
+            rx_services.finalize(rx, by=clinic["doc"], acknowledged=[w["key"] for w in safety.warnings_for(rx)])
             clinical.finish_visit(v, by=clinic["doc"])
 
     visit = clinical.start_visit(appt, by=clinic["doc"])
@@ -99,7 +105,11 @@ def test_doctor_screens_are_constant_in_queries(client, clinic):
         reverse("clinical:history", args=[patient.pk]),
         reverse("clinical:record", args=[patient.pk]),
         reverse("prescriptions:patient_list", args=[patient.pk]),
+        reverse("prescriptions:builder", args=[visit.pk]),  # suggestions, states, warnings (phases 29-33)
+        reverse("clinical:finish_review", args=[visit.pk]),
     ]
+    rx = rx_services.draft_for_visit(visit)
+    rx_services.add_item(rx, drug_name="Panadol 500", instructions="قرص 3 مرات", duration="5 أيام")
     history_rich(2)
     small = [_queries(client, u) for u in urls]
     history_rich(8)

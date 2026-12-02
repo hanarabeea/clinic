@@ -233,6 +233,7 @@ def test_the_role_migration_gives_existing_clinics_the_same_center_roles():
     from importlib import import_module
 
     frozen = import_module("apps.organizations.migrations.0007_center_roles").ROLES
+    added_later = {"theatre_nurse": set(import_module("apps.theatre.migrations.0006_labour_permission").NEW)}
     assert {key for key, *_rest in frozen} == set(EXTRA_ROLE_PERMISSIONS)
     for key, _name, _description, _screen, perms in frozen:
-        assert set(perms) == default_permissions(key), key
+        assert set(perms) | added_later.get(key, set()) == default_permissions(key), key

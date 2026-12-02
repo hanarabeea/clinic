@@ -40,11 +40,12 @@ saves by itself and re-reads only itself.{% endcomment %}
 <p class="notice notice-warn mb-5">{% icon "warning" "size-5 shrink-0" %}<span>{% translate "العملية دي اتلغت" %}{% if op.cancel_reason %}: {{ op.cancel_reason }}{% endif %}</span></p>
 {% endif %}
 
-<div x-data="{ tab: '{% if op.status == 'scheduled' or op.status == 'admitted' %}checklist{% elif op.is_delivery and not op.delivery_closed %}newborns{% else %}note{% endif %}' }">
+<div x-data="{ tab: '{% if labour_rec and labour_rec.is_open %}labour{% elif op.status == 'scheduled' or op.status == 'admitted' %}checklist{% elif op.is_delivery and not op.delivery_closed %}newborns{% else %}note{% endif %}' }">
   <nav class="tabs" role="tablist">
     <button type="button" class="tab" :class="tab === 'checklist' && 'is-active'" @click="tab = 'checklist'">{% translate "قبل العملية" %}</button>
     <button type="button" class="tab" :class="tab === 'team' && 'is-active'" @click="tab = 'team'">{% translate "الفريق" %}</button>
     {% if can.clinical_view %}<button type="button" class="tab" :class="tab === 'note' && 'is-active'" @click="tab = 'note'">{% translate "تقرير العملية" %}</button>{% endif %}
+    {% if op.is_delivery and can.labour_record %}<button type="button" class="tab" :class="tab === 'labour' && 'is-active'" @click="tab = 'labour'">{% translate "متابعة الولادة" %}</button>{% endif %}
     {% if op.is_delivery %}<button type="button" class="tab" :class="tab === 'newborns' && 'is-active'" @click="tab = 'newborns'">{% translate "المولود" %}</button>{% endif %}
     <button type="button" class="tab" :class="tab === 'consumables' && 'is-active'" @click="tab = 'consumables'">{% translate "المستلزمات" %}</button>
     <button type="button" class="tab" :class="tab === 'log' && 'is-active'" @click="tab = 'log'">{% translate "السجل" %}</button>
@@ -52,6 +53,7 @@ saves by itself and re-reads only itself.{% endcomment %}
   <div x-show="tab === 'checklist'">{% include "theatre/partials/op_checklist.html" %}</div>
   <div x-show="tab === 'team'" x-cloak>{% include "theatre/partials/op_team.html" %}</div>
   {% if can.clinical_view %}<div x-show="tab === 'note'" x-cloak>{% include "theatre/partials/op_note.html" %}</div>{% endif %}
+  {% if op.is_delivery and can.labour_record %}<div x-show="tab === 'labour'" x-cloak>{% include "theatre/partials/op_labour.html" %}</div>{% endif %}
   {% if op.is_delivery %}<div x-show="tab === 'newborns'" x-cloak>{% include "theatre/partials/op_newborns.html" %}</div>{% endif %}
   <div x-show="tab === 'consumables'" x-cloak>{% include "theatre/partials/op_consumables.html" %}</div>
   <div x-show="tab === 'log'" x-cloak>

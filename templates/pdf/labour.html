@@ -1,0 +1,98 @@
+{% load clock %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+{{ font_css|safe }}
+@page { size: A4; margin: 12mm 12mm; }
+body { font-family: "Cairo", "Poppins", sans-serif; font-size: 9.5pt; color: #111; line-height: 1.5; margin: 0; }
+header { display: flex; align-items: center; gap: 4mm; border-bottom: 1px solid #999; padding-bottom: 2mm; margin-bottom: 3mm; }
+header img { height: 12mm; }
+h1 { font-size: 14pt; margin: 0; }
+h2 { font-size: 11pt; margin: 4mm 0 1.5mm; border-bottom: 1px solid #ddd; padding-bottom: 1mm; }
+.clinic { margin-inline-start: auto; text-align: left; color: #444; font-size: 9pt; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Poppins", "Cairo", sans-serif; }
+.iso { unicode-bidi: isolate; white-space: pre-line; }
+.meta td { padding: 0.5mm 0; vertical-align: top; }
+.meta td.k { color: #555; width: 30mm; }
+table.obs { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+table.obs th, table.obs td { border: 1px solid #ccc; padding: 0.8mm 1mm; text-align: center; }
+table.obs th { background: #f4f4f5; font-weight: 600; }
+.red { color: #b91c1c; font-weight: 700; }
+.flags li { margin: 0.5mm 0; }
+.legend span { margin-inline-end: 5mm; }
+.sign { margin-top: 10mm; display: flex; justify-content: space-between; color: #333; }
+svg { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<header>
+  {% if logo_uri %}<img src="{{ logo_uri }}" alt="">{% endif %}
+  <h1>متابعة الولادة (البارتوجراف)</h1>
+  <div class="clinic">{{ settings.clinic_name_ar|default:org.name_ar }}</div>
+</header>
+<table class="meta">
+  <tr><td class="k">المريضة</td><td><b>{{ op.patient.full_name }}</b> <span class="ltr">#{{ op.patient.file_number }}</span></td></tr>
+  <tr><td class="k">العملية</td><td>{{ op.procedure_name }}، {{ op.room.name }}، {{ op.surgeon }}</td></tr>
+  <tr><td class="k">بداية المتابعة</td><td>{{ rec.started_at|day }} <span class="ltr">{{ rec.started_at|ampm }}</span></td></tr>
+  <tr><td class="k">نزول المية</td><td>{% if rec.membranes_ruptured_at %}<span class="ltr">{{ rec.membranes_ruptured_at|ampm }}</span>{% else %}الكيس سليم{% endif %}</td></tr>
+</table>
+
+{% if partograph %}
+<h2>فتح عنق الرحم</h2>
+{% include "theatre/partials/labour_partograph.html" with g=partograph %}
+<p class="legend"><span>X = الفتح (سم)</span><span style="color:#b45309">خط التنبيه: 1 سم في الساعة من أول 4 سم</span><span style="color:#b91c1c">خط الإجراء: بعده بـ 4 ساعات</span></p>
+{% endif %}
+
+{% if lv.flags %}
+<h2>تنبيهات</h2>
+<ul class="flags">{% for f in lv.flags %}<li class="{% if f.level == 'danger' %}red{% endif %}">{{ f.text }}{% if f.at %} <span class="ltr">{{ f.at|ampm }}</span>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if lv.observations %}
+<h2>القراءات</h2>
+<table class="obs">
+  <thead><tr><th>الوقت</th><th>الفتح</th><th>الرأس</th><th>نبض الجنين</th><th>الانقباضات</th><th>المية</th><th>التراكب</th><th>النبض</th><th>الضغط</th><th>الحرارة</th><th>أدوية وطلق</th></tr></thead>
+  <tbody>
+  {% for o in lv.observations %}
+  <tr>
+    <td class="ltr">{{ o.at|ampm }}</td>
+    <td>{{ o.dilation_cm|default_if_none:"" }}</td>
+    <td>{% if o.descent_fifths is not None %}<span class="ltr">{{ o.descent_fifths }}/5</span>{% endif %}</td>
+    <td class="{% if o.fetal_heart_rate and o.fetal_heart_rate < 110 or o.fetal_heart_rate > 160 %}red{% endif %}">{{ o.fetal_heart_rate|default_if_none:"" }}</td>
+    <td class="ltr">{% if o.contractions_per_10 is not None %}{{ o.contractions_per_10 }}{% if o.contraction_seconds %} × {{ o.contraction_seconds }}s{% endif %}{% endif %}</td>
+    <td>{{ o.liquor }}</td>
+    <td>{% if o.moulding is not None %}{{ o.moulding }}{% endif %}</td>
+    <td>{{ o.pulse|default_if_none:"" }}</td>
+    <td class="ltr">{% if o.bp_systolic %}{{ o.bp_systolic }}/{{ o.bp_diastolic }}{% endif %}</td>
+    <td class="ltr">{% if o.temperature_c is not None %}{{ o.temperature_c|stringformat:".1f" }}{% endif %}</td>
+    <td><span class="iso" dir="auto">{{ o.oxytocin }}{% if o.oxytocin and o.drugs %}، {% endif %}{{ o.drugs }}{% if o.note %} ({{ o.note }}){% endif %}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p style="font-size:8pt;color:#555">المية: I الكيس سليم، C رايقة، M فيها عقي، B فيها دم، A مفيش مية.</p>
+{% endif %}
+
+<h2>ملخص الولادة</h2>
+{% if rec.is_open %}
+<p>لسه مفتوحة.</p>
+{% else %}
+<table class="meta">
+  <tr><td class="k">طريقة الولادة</td><td><b>{{ rec.get_delivery_mode_display }}</b></td></tr>
+  {% if lv.birth %}<tr><td class="k">وقت الولادة</td><td><span class="ltr">{{ lv.birth|ampm }}</span></td></tr>{% endif %}
+  {% for label, length, long in lv.stages %}<tr><td class="k">{{ label }}</td><td class="{% if long %}red{% endif %}">{{ length }}</td></tr>{% endfor %}
+  {% if rec.placenta_complete is not None %}<tr><td class="k">المشيمة</td><td>{% if rec.placenta_complete %}كاملة{% else %}<span class="red">مش كاملة</span>{% endif %}</td></tr>{% endif %}
+  {% if rec.blood_loss_ml is not None %}<tr><td class="k">الدم المفقود</td><td class="{% if rec.blood_loss_ml >= 500 %}red{% endif %}"><span class="ltr">{{ rec.blood_loss_ml }}</span> مل</td></tr>{% endif %}
+  {% if rec.perineum %}<tr><td class="k">العجان</td><td>{{ rec.get_perineum_display }}</td></tr>{% endif %}
+  {% if rec.oxytocin_third_stage is not None %}<tr><td class="k">أوكسيتوسين</td><td>{% if rec.oxytocin_third_stage %}أيوه{% else %}لأ{% endif %}</td></tr>{% endif %}
+  {% if rec.summary_notes %}<tr><td class="k">ملاحظات</td><td><span class="iso" dir="auto">{{ rec.summary_notes }}</span></td></tr>{% endif %}
+</table>
+{% endif %}
+{% if lv.babies %}
+<h2>المولود</h2>
+{% for b in lv.babies %}<p>{{ b.get_sex_display }}{% if b.weight_g %}، <span class="ltr">{{ b.weight_g }}</span> جرام{% endif %}{% if b.apgar_1 is not None %}، أبجار <span class="ltr">{{ b.apgar_1 }}/{{ b.apgar_5|default_if_none:"-" }}</span>{% endif %}، {{ b.get_status_display }}، <span class="ltr">{{ b.born_at|ampm }}</span></p>{% endfor %}
+{% endif %}
+<div class="sign"><span>توقيع: ............................</span><span class="ltr">{% now "d/m/Y" %}</span></div>
+</body>
+</html>

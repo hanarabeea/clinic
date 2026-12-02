@@ -1,0 +1,183 @@
+{% load i18n clock %}
+{% comment %}The labour record of a delivery (theatre.labour): what needs attention, what is due, a new reading, the
+partograph with the small charts, every reading as a table, and the delivery summary. Every action re-reads this
+block only.{% endcomment %}
+<div id="op-labour">
+  {% if error %}<p class="notice notice-danger mb-3 font-semibold" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}{{ error }}</p>{% endif %}
+  {% if not labour_rec %}
+  <div class="card max-w-2xl p-5 text-sm">
+    <p class="mb-3 text-stone-700">{% translate "متابعة الولادة بتسجل الكشف المهبلي ونبض الجنين والانقباضات وعلامات الأم مع الوقت، وترسمها على البارتوجراف مع خط التنبيه وخط الإجراء." %}</p>
+    {% if can_start_labour and editable %}
+    <form class="flex flex-wrap items-end gap-2" hx-post="{% url 'theatre:labour_start' op.pk %}" hx-target="#op-labour" hx-swap="outerHTML">
+      <div class="form-field"><label for="lab-start-at">{% translate "من الساعة" %}</label><input id="lab-start-at" type="time" name="at" value="{{ now_time }}" class="input w-32" dir="ltr"></div>
+      <button class="btn-primary">{% icon "heartbeat" "size-4" %}{% translate "ابدأ متابعة الولادة" %}</button>
+    </form>
+    {% else %}
+    <p class="text-stone-600">{% translate "مفيش متابعة ولادة متسجلة للعملية دي." %}</p>
+    {% endif %}
+  </div>
+  {% else %}
+  {% with rec=labour_rec %}
+  <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+    <span class="text-stone-600">{% translate "بداية المتابعة" %} <span class="num font-semibold text-ink" dir="ltr">{{ rec.started_at|ampm }}</span> <span class="text-stone-500">{{ rec.started_at|day:"short" }}</span></span>
+    {% if lv.progress == "action" %}<span class="badge bg-red-50 font-semibold text-red-800">{% icon "warning" "size-3.5" %}{% translate "عدّى خط الإجراء" %}</span>
+    {% elif lv.progress == "alert" %}<span class="badge bg-amber-50 font-semibold text-amber-900">{% icon "warning" "size-3.5" %}{% translate "أبطأ من خط التنبيه" %}</span>
+    {% elif lv.progress == "on" %}<span class="badge bg-emerald-50 font-semibold text-emerald-800">{% icon "check" "size-3.5" %}{% translate "الفتح ماشي كويس" %}</span>{% endif %}
+    <span class="text-stone-600">{% translate "المية:" %}
+      {% if rec.membranes_ruptured_at %}<span class="font-semibold text-ink">{% translate "نزلت" %} <span class="num" dir="ltr">{{ rec.membranes_ruptured_at|ampm }}</span></span>
+      {% else %}<span class="font-semibold text-ink">{% translate "الكيس سليم" %}</span>{% endif %}
+    </span>
+    {% if rec.is_open and not rec.membranes_ruptured_at %}
+    <form class="flex items-center gap-1" hx-post="{% url 'theatre:labour_membranes' rec.pk %}" hx-target="#op-labour" hx-swap="outerHTML">
+      <label class="sr-only" for="lab-rom">{% translate "وقت نزول المية" %}</label>
+      <input id="lab-rom" type="time" name="at" value="{{ now_time }}" class="input min-h-8 w-28 py-0 text-xs" dir="ltr">
+      <button class="btn-secondary min-h-8 px-2.5 py-1 text-xs">{% icon "drop" "size-3.5" %}{% translate "المية نزلت" %}</button>
+    </form>
+    {% endif %}
+    <a class="btn-ghost ms-auto" href="{% url 'theatre:labour_pdf' rec.pk %}" target="_blank" rel="noopener">{% icon "printer" "size-4" %}{% translate "اطبع" %}</a>
+  </div>
+
+  {% if lv.flags or lv.due %}
+  <div class="mb-4 grid gap-3 lg:grid-cols-2">
+    {% if lv.flags %}
+    <ul class="card divide-y divide-stone-100 text-sm" aria-label="{% translate 'محتاج انتباه' %}">
+      {% for f in lv.flags|slice:":6" %}
+      <li class="flex items-center gap-2 px-4 py-2 {% if f.level == 'danger' %}text-red-800{% else %}text-amber-900{% endif %}">
+        {% icon "warning" "size-4 shrink-0" %}<span class="font-semibold">{{ f.text }}</span>
+        {% if f.at %}<span class="num ms-auto text-xs text-stone-500" dir="ltr">{{ f.at|ampm }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if lv.due %}
+    <div class="card px-4 py-3 text-sm">
+      <p class="mb-1 flex items-center gap-1.5 font-semibold text-amber-900">{% icon "clock" "size-4" %}{% translate "عدّى ميعاده" %}</p>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1">
+        {% for label, late in lv.due %}<li>{{ label }} <span class="text-stone-500">({% blocktranslate count n=late %}متأخر دقيقة{% plural %}متأخر {{ n }} دقيقة{% endblocktranslate %})</span></li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if rec.is_open and not lv.birth %}
+  <form class="card mb-5 p-4" hx-post="{% url 'theatre:labour_add' rec.pk %}" hx-target="#op-labour" hx-swap="outerHTML">
+    <p class="section-title mb-3">{% translate "قراءة جديدة" %} <span class="text-xs font-normal text-stone-500">{% translate "(اكتب اللي اتقاس بس)" %}</span></p>
+    <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="form-field"><label for="lab-at">{% translate "الوقت" %}</label><input id="lab-at" type="time" name="at" value="{{ now_time }}" class="input" dir="ltr"></div>
+      <div class="form-field"><label for="lab-cm">{% translate "الفتح (سم)" %}</label>
+        <select id="lab-cm" name="dilation_cm" class="input"><option value="">-</option>{% for n in cm_choices %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
+      <div class="form-field"><label for="lab-descent">{% translate "الرأس فوق الحوض" %}</label>
+        <select id="lab-descent" name="descent_fifths" class="input"><option value="">-</option>{% for n in fifths_choices %}<option value="{{ n }}">{{ n }}/5</option>{% endfor %}</select></div>
+      <div class="form-field"><label for="lab-fhr">{% translate "نبض الجنين" %}</label><input id="lab-fhr" name="fetal_heart_rate" inputmode="numeric" class="input" dir="ltr" placeholder="140"></div>
+      <div class="form-field"><label for="lab-ctx">{% translate "انقباضات / 10 د" %}</label><input id="lab-ctx" name="contractions_per_10" inputmode="numeric" class="input" dir="ltr"></div>
+      <div class="form-field"><label for="lab-ctxs">{% translate "مدتها (ثانية)" %}</label><input id="lab-ctxs" name="contraction_seconds" inputmode="numeric" class="input" dir="ltr"></div>
+      <div class="form-field"><label for="lab-liquor">{% translate "المية" %}</label>
+        <select id="lab-liquor" name="liquor" class="input"><option value="">-</option>{% for v, label in liquor_choices %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="form-field"><label for="lab-mould">{% translate "تراكب العظام" %}</label>
+        <select id="lab-mould" name="moulding" class="input"><option value="">-</option>{% for n in moulding_choices %}<option value="{{ n }}">{% if n %}{{ n }}+{% else %}0{% endif %}</option>{% endfor %}</select></div>
+      <div class="form-field"><label for="lab-pulse">{% translate "نبض الأم" %}</label><input id="lab-pulse" name="pulse" inputmode="numeric" class="input" dir="ltr"></div>
+      <div class="form-field"><label for="lab-sys">{% translate "الضغط" %}</label>
+        <div class="flex items-center gap-1" dir="ltr"><input id="lab-sys" name="bp_systolic" inputmode="numeric" class="input w-full" placeholder="120" aria-label="{% translate 'الانقباضي' %}"><span>/</span><input name="bp_diastolic" inputmode="numeric" class="input w-full" placeholder="80" aria-label="{% translate 'الانبساطي' %}"></div></div>
+      <div class="form-field"><label for="lab-temp">{% translate "الحرارة" %}</label><input id="lab-temp" name="temperature_c" inputmode="decimal" class="input" dir="ltr" placeholder="37.0"></div>
+      <div class="form-field"><label for="lab-oxy">{% translate "الطلق الصناعي" %}</label><input id="lab-oxy" name="oxytocin" maxlength="60" class="input" dir="auto" placeholder="{% translate 'وحدات / نقط في الدقيقة' %}"></div>
+      <div class="form-field sm:col-span-3"><label for="lab-drugs">{% translate "أدوية ومحاليل" %}</label><input id="lab-drugs" name="drugs" maxlength="200" class="input" dir="auto"></div>
+      <div class="form-field sm:col-span-2"><label for="lab-note">{% translate "ملاحظة" %}</label><input id="lab-note" name="note" maxlength="300" class="input" dir="auto"></div>
+      <button class="btn-primary self-end">{% icon "plus" "size-4" %}{% translate "سجّل القراءة" %}</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if partograph %}
+  <figure class="card mb-4 p-3">
+    <figcaption class="mb-1 flex flex-wrap items-baseline gap-x-4 text-xs">
+      <span class="font-semibold text-stone-700">{% translate "البارتوجراف: فتح عنق الرحم (سم)" %}</span>
+      <span class="flex items-center gap-1 text-stone-600"><span class="inline-block h-0.5 w-4 bg-amber-600"></span>{% translate "خط التنبيه (1 سم في الساعة من أول 4 سم)" %}</span>
+      <span class="flex items-center gap-1 text-stone-600"><span class="inline-block h-0.5 w-4 bg-red-700"></span>{% translate "خط الإجراء (بعده بـ 4 ساعات)" %}</span>
+    </figcaption>
+    {% include "theatre/partials/labour_partograph.html" with g=partograph %}
+  </figure>
+  {% endif %}
+  {% if labour_charts %}
+  <div class="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {% for c in labour_charts %}{% include "obstetrics/partials/chart.html" %}{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if lv.observations %}
+  <div class="card mb-5 overflow-x-auto">
+    <table class="data-table min-w-[56rem] text-sm">
+      <thead><tr>
+        <th>{% translate "الوقت" %}</th><th>{% translate "الفتح" %}</th><th>{% translate "الرأس" %}</th><th>{% translate "نبض الجنين" %}</th>
+        <th>{% translate "الانقباضات" %}</th><th>{% translate "المية" %}</th><th>{% translate "التراكب" %}</th><th>{% translate "النبض" %}</th>
+        <th>{% translate "الضغط" %}</th><th>{% translate "الحرارة" %}</th><th>{% translate "أدوية وطلق" %}</th><th>{% translate "مين" %}</th><th></th>
+      </tr></thead>
+      <tbody>
+        {% for o in lv.observations reversed %}
+        <tr>
+          <td class="num whitespace-nowrap" dir="ltr">{{ o.at|ampm }}</td>
+          <td class="num">{{ o.dilation_cm|default_if_none:"" }}</td>
+          <td class="num">{% if o.descent_fifths is not None %}{{ o.descent_fifths }}/5{% endif %}</td>
+          <td class="num {% if o.fetal_heart_rate and o.fetal_heart_rate < 110 or o.fetal_heart_rate > 160 %}font-semibold text-red-700{% endif %}">{{ o.fetal_heart_rate|default_if_none:"" }}</td>
+          <td class="num" dir="ltr">{% if o.contractions_per_10 is not None %}{{ o.contractions_per_10 }}{% if o.contraction_seconds %} × {{ o.contraction_seconds }}s{% endif %}{% endif %}</td>
+          <td>{% if o.liquor %}<span title="{{ o.get_liquor_display }}">{{ o.liquor }}</span>{% endif %}</td>
+          <td class="num" dir="ltr">{% if o.moulding is not None %}{% if o.moulding %}{{ o.moulding }}+{% else %}0{% endif %}{% endif %}</td>
+          <td class="num">{{ o.pulse|default_if_none:"" }}</td>
+          <td class="num" dir="ltr">{% if o.bp_systolic %}{{ o.bp_systolic }}/{{ o.bp_diastolic }}{% endif %}</td>
+          <td class="num" dir="ltr">{% if o.temperature_c is not None %}{{ o.temperature_c|stringformat:".1f" }}{% endif %}</td>
+          <td class="max-w-56 text-xs"><span dir="auto">{{ o.oxytocin }}</span>{% if o.oxytocin and o.drugs %}، {% endif %}<span dir="auto">{{ o.drugs }}</span>{% if o.note %}<span class="block text-stone-600" dir="auto">{{ o.note }}</span>{% endif %}</td>
+          <td class="text-xs text-stone-600">{{ o.recorded_by.full_name|default:o.recorded_by.username|default:"" }}</td>
+          <td>{% if rec.is_open %}<button type="button" class="btn-icon size-7 hover:bg-red-50 hover:text-red-700" aria-label="{% translate 'شيل القراءة دي' %}"
+              hx-post="{% url 'theatre:labour_remove' o.pk %}" hx-target="#op-labour" hx-swap="outerHTML" hx-confirm="{% translate 'اتسجلت بالغلط؟ هتتشال من القراءات (وتفضل في السجل).' %}">{% icon "x" "size-4" %}</button>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <section class="max-w-3xl">
+    <p class="section-title mb-2">{% translate "ملخص الولادة" %}</p>
+    {% if lv.stages %}
+    <ul class="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      {% for label, length, long in lv.stages %}<li>{{ label }}: <span class="font-semibold {% if long %}text-amber-900{% endif %}">{{ length }}</span>{% if long %} {% icon "warning" "size-3.5 text-amber-700" label=_("أطول من المعتاد") %}{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if rec.is_open %}
+      {% if not lv.babies %}
+      <p class="notice notice-info mb-3">{% icon "info" "size-5 shrink-0" %}<span>{% translate "بعد ما المولود ينزل سجّله في تاب المولود (وقت الولادة)، وبعدين اكتب الملخص هنا." %}</span></p>
+      {% endif %}
+      <form class="card grid gap-3 p-4 sm:grid-cols-4" hx-post="{% url 'theatre:labour_close' rec.pk %}" hx-target="#op-labour" hx-swap="outerHTML">
+        <div class="form-field sm:col-span-2"><label for="lab-mode">{% translate "طريقة الولادة" %}</label>
+          <select id="lab-mode" name="delivery_mode" class="input" required><option value="">-</option>{% for v, label in mode_choices %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="lab-full">{% translate "الفتح الكامل" %}</label><input id="lab-full" type="time" name="full_dilation_at" class="input" dir="ltr"></div>
+        <div class="form-field"><label for="lab-plac">{% translate "نزول المشيمة" %}</label><input id="lab-plac" type="time" name="placenta_at" class="input" dir="ltr"></div>
+        <div class="form-field"><label for="lab-plac-ok">{% translate "المشيمة كاملة؟" %}</label>
+          <select id="lab-plac-ok" name="placenta_complete" class="input"><option value="">-</option><option value="yes">{% translate "أيوه" %}</option><option value="no">{% translate "لأ" %}</option></select></div>
+        <div class="form-field"><label for="lab-oxy3">{% translate "أوكسيتوسين بعد الولادة" %}</label>
+          <select id="lab-oxy3" name="oxytocin_third_stage" class="input"><option value="">-</option><option value="yes">{% translate "أيوه" %}</option><option value="no">{% translate "لأ" %}</option></select></div>
+        <div class="form-field"><label for="lab-blood">{% translate "الدم المفقود (مل)" %}</label><input id="lab-blood" name="blood_loss_ml" inputmode="numeric" class="input" dir="ltr"></div>
+        <div class="form-field"><label for="lab-per">{% translate "العجان" %}</label>
+          <select id="lab-per" name="perineum" class="input"><option value="">-</option>{% for v, label in perineum_choices %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-field sm:col-span-4"><label for="lab-sum">{% translate "ملاحظات" %}</label><textarea id="lab-sum" name="summary_notes" rows="2" class="input" dir="auto"></textarea></div>
+        <p class="text-xs text-stone-600 sm:col-span-3">{% translate "الفتح الكامل لو فاضي بيتاخد من أول قراءة 10 سم. بعد القفل القراءات بتتقفل، والعملية تقدر تخلص وتتسجل الولادة في ملف الحمل." %}</p>
+        <button class="btn-primary self-end">{% icon "check" "size-4" %}{% translate "اقفل ملخص الولادة" %}</button>
+      </form>
+    {% else %}
+      <dl class="card grid gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-3">
+        <div><dt class="text-xs text-stone-600">{% translate "طريقة الولادة" %}</dt><dd class="font-semibold">{{ rec.get_delivery_mode_display }}</dd></div>
+        {% if lv.birth %}<div><dt class="text-xs text-stone-600">{% translate "وقت الولادة" %}</dt><dd class="num font-semibold" dir="ltr">{{ lv.birth|ampm }}</dd></div>{% endif %}
+        {% if rec.placenta_at %}<div><dt class="text-xs text-stone-600">{% translate "المشيمة" %}</dt><dd><span class="num" dir="ltr">{{ rec.placenta_at|ampm }}</span>{% if rec.placenta_complete is not None %}، {% if rec.placenta_complete %}{% translate "كاملة" %}{% else %}<span class="font-semibold text-red-700">{% translate "مش كاملة" %}</span>{% endif %}{% endif %}</dd></div>{% endif %}
+        {% if rec.blood_loss_ml is not None %}<div><dt class="text-xs text-stone-600">{% translate "الدم المفقود" %}</dt><dd class="num font-semibold {% if rec.blood_loss_ml >= 500 %}text-red-700{% endif %}"><span dir="ltr">{{ rec.blood_loss_ml }}</span> {% translate "مل" %}</dd></div>{% endif %}
+        {% if rec.perineum %}<div><dt class="text-xs text-stone-600">{% translate "العجان" %}</dt><dd>{{ rec.get_perineum_display }}</dd></div>{% endif %}
+        {% if rec.oxytocin_third_stage is not None %}<div><dt class="text-xs text-stone-600">{% translate "أوكسيتوسين بعد الولادة" %}</dt><dd>{% if rec.oxytocin_third_stage %}{% translate "أيوه" %}{% else %}{% translate "لأ" %}{% endif %}</dd></div>{% endif %}
+        {% if rec.summary_notes %}<div class="sm:col-span-3"><dt class="text-xs text-stone-600">{% translate "ملاحظات" %}</dt><dd class="whitespace-pre-line" dir="auto">{{ rec.summary_notes }}</dd></div>{% endif %}
+      </dl>
+      {% if not op.delivery_closed %}
+      <button type="button" class="btn-ghost mt-2 text-sm" hx-post="{% url 'theatre:labour_reopen' rec.pk %}" hx-target="#op-labour" hx-swap="outerHTML">{% icon "pencil-simple" "size-4" %}{% translate "افتح الملخص تاني للتصحيح" %}</button>
+      {% endif %}
+    {% endif %}
+  </section>
+  {% endwith %}
+  {% endif %}
+</div>

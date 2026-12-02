@@ -23,17 +23,22 @@ from apps.obstetrics import services as obstetrics
 from apps.patients.models import Patient
 from apps.scheduling.views import week_start
 
-from . import services
+from . import labour, services
 from .forms import AdmitForm, DischargeForm, NewbornForm, OperationForm, ProcedureForm, RoomForm, TeamMemberForm
 from .models import (
     Admission,
     AdmissionStatus,
     ChecklistItem,
+    LabourMode,
+    LabourObservation,
+    LabourRecord,
+    Liquor,
     Newborn,
     Operation,
     OperationConsumable,
     OperationStatus,
     OperationTeamMember,
+    Perineum,
     ProcedureType,
     Room,
 )
@@ -128,6 +133,8 @@ def board(request):
             admitted=services.admitted_now(org) if day == today else [],
             waiting=services.waiting_for_a_date(org) if day == today else [],
         )
+        if day == today and has_perm(request.membership, "labour.record"):
+            ctx["in_labour"] = [labour.view(rec) for rec in labour.open_records(org)]
     return render(request, "theatre/board.html", ctx)
 
 
@@ -244,6 +251,20 @@ def _op_ctx(request, op):
         ctx["note"] = services.latest_note(op)
     if has_perm(request.membership, "pregnancy.view_basic"):
         ctx["ga"] = obstetrics.badge_for(op.patient, on=op.date)
+    if op.is_delivery and has_perm(request.membership, "labour.record"):
+        ctx.update(_labour_ctx(op))
+    return ctx
+
+
+def _labour_ctx(op) -> dict:
+    rec = LabourRecord.objects.filter(operation=op).first()
+    ctx = {"labour_rec": rec, "can_start_labour": rec is None and op.status in labour.OPEN_FOR_LABOUR,
+           "liquor_choices": Liquor.choices, "mode_choices": LabourMode.choices, "perineum_choices": Perineum.choices,
+           "cm_choices": range(0, 11), "fifths_choices": range(5, -1, -1), "moulding_choices": range(0, 4),
+           "now_time": timezone.localtime(timezone.now(), CAIRO).strftime("%H:%M")}  # fmt: skip
+    if rec is not None:
+        lv = labour.view(rec)
+        ctx.update({"lv": lv, "partograph": labour.partograph(lv), "labour_charts": labour.small_charts(lv)})
     return ctx
 
 
@@ -462,6 +483,142 @@ def newborn_file(request, pk):
         return redirect("theatre:operation", pk=baby.operation_id)
     audit.log("patient.newborn_file", request=request, target=child)
     return redirect("patients:detail", pk=child.pk)
+
+
+# --- the labour record / partograph (labour.record) -------------------------------------------------------------
+
+
+def _clock_time(value):
+    """A time typed on the labour screen ("14:30") as the latest such moment not in the future (a labour runs over
+    midnight: 23:50 typed at 00:10 is yesterday's)."""
+    if not value:
+        return None
+    try:
+        t = datetime.strptime(value.strip(), "%H:%M").time()
+    except ValueError as e:
+        raise labour.LabourError(_("اكتب الوقت كده: 14:30")) from e
+    now = timezone.localtime(timezone.now(), CAIRO)
+    at = datetime.combine(now.date(), t, tzinfo=CAIRO)
+    if at > now + timedelta(minutes=5):
+        at -= timedelta(days=1)
+    return at
+
+
+def _labour_rec(request, pk):
+    return get_object_or_404(LabourRecord.objects.for_org(request.organization).select_related("operation"), pk=pk)
+
+
+def _labour_done(request, op, error="", summary=""):
+    if not error and summary:
+        audit.log("theatre.labour", request=request, target=op, summary=f"{op.patient.full_name}: {summary}")
+    return _section(request, _op(request, op.pk), "labour", error)
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_start(request, pk):
+    op = _op(request, pk)
+    error = ""
+    try:
+        labour.start(op, by=request.user, at=_clock_time(request.POST.get("at")))
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, op, error, "start")
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_add(request, pk):
+    rec = _labour_rec(request, pk)
+    error = ""
+    try:
+        values = {name: request.POST.get(name, "") for name in labour.VALUE_FIELDS}
+        labour.record(rec, by=request.user, at=_clock_time(request.POST.get("at")), **values)
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, rec.operation, error)
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_remove(request, pk):
+    obs = get_object_or_404(
+        LabourObservation.objects.for_org(request.organization).select_related("record__operation"), pk=pk
+    )
+    error = ""
+    try:
+        labour.remove(obs, by=request.user)
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, obs.record.operation, error, "removed a reading")
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_membranes(request, pk):
+    rec = _labour_rec(request, pk)
+    error = ""
+    try:
+        labour.set_membranes(rec, at=_clock_time(request.POST.get("at")), by=request.user)
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, rec.operation, error)
+
+
+def _yes_no(value):
+    return {"yes": True, "no": False}.get(value)
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_close(request, pk):
+    rec = _labour_rec(request, pk)
+    error = ""
+    p = request.POST
+    try:
+        labour.close(
+            rec, by=request.user, delivery_mode=p.get("delivery_mode", ""),
+            full_dilation_at=_clock_time(p.get("full_dilation_at")), placenta_at=_clock_time(p.get("placenta_at")),
+            placenta_complete=_yes_no(p.get("placenta_complete")),
+            oxytocin_third_stage=_yes_no(p.get("oxytocin_third_stage")), blood_loss_ml=p.get("blood_loss_ml"),
+            perineum=p.get("perineum", ""), summary_notes=p.get("summary_notes", ""),
+        )  # fmt: skip
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, rec.operation, error, "summary")
+
+
+@require_POST
+@require_perm("labour.record")
+def labour_reopen(request, pk):
+    rec = _labour_rec(request, pk)
+    error = ""
+    try:
+        labour.reopen(rec, by=request.user)
+    except labour.LabourError as e:
+        error = str(e)
+    return _labour_done(request, rec.operation, error, "reopened")
+
+
+@require_perm("labour.record")
+def labour_pdf(request, pk):
+    """The partograph and the delivery summary on paper, for the file."""
+    from apps.documents.pdf import font_css, logo_uri, render_pdf
+
+    rec = _labour_rec(request, pk)
+    op = _op(request, rec.operation_id)
+    lv = labour.view(rec)
+    org_settings = getattr(request.organization, "settings", None)
+    html = render_to_string(
+        "pdf/labour.html",
+        {"op": op, "rec": rec, "lv": lv, "partograph": labour.partograph(lv), "labour_charts": labour.small_charts(lv),
+         "org": request.organization, "settings": org_settings, "font_css": font_css(),
+         "logo_uri": logo_uri(org_settings)},
+    )  # fmt: skip
+    audit.log("theatre.labour_printed", request=request, target=op, summary=op.patient.full_name)
+    resp = HttpResponse(render_pdf(html, format="A4", print_background=True), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="labour-{rec.pk}.pdf"'
+    return resp
 
 
 # --- the surgeon's note (medical: clinical.view / clinical.edit) -----------------------------------------------

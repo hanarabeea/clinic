@@ -1428,3 +1428,37 @@ gotchas and conventions introduced in that phase.
 - `draft_for_visit` is atomic and locks the visit row; `_require_draft` re-reads the status from the database (a
   stale object of an approved prescription raises "اتعتمدت من شاشة تانية").
 - Tests: `tests/test_phase33.py`.
+
+## Labour record notes (Phase 34, 2026-12-02)
+- Plan: `docs/plan/17-review-2026-12.md` (the review after phase 33: F = speed guard, A = this). `test_performance.
+  test_doctor_screens_are_constant_in_queries` now also measures the prescription builder and the finish review, with
+  approved prescriptions in the history so the suggestions engine runs.
+- `theatre.LabourRecord` (OneToOne on a delivery `Operation`, history) + `LabourObservation` (time, dilation, descent in
+  fifths, contractions per 10 min + seconds, FHR, liquor I/C/M/B/A, moulding 0-3, maternal pulse / BP / temperature,
+  oxytocin, drugs and fluids, note; `is_removed`, never deleted or edited). `theatre/labour.py` is the only way in:
+  `start` (once per operation, delivery procedures only, while scheduled / admitted / in theatre), `record` (Arabic
+  digits; one value at least; both BP numbers; dilation never goes back; not in the future or > 1 h before the start;
+  a liquor other than intact sets `membranes_ruptured_at`), `remove`, `set_membranes`, `close` (the summary: mode
+  spontaneous / vacuum / forceps / breech / cesarean, full dilation, placenta, blood loss, perineum; needs a newborn
+  row: the birth time is the first baby's), `reopen` (only until the birth is written to the pregnancy file).
+- Reading (`view(rec, now=)`, nothing stored): **WHO modified partograph**: active phase from the first reading
+  ≥ 4 cm, alert line 1 cm/h from there, action line 4 h to its right (`progress` on / alert / action, from the latest
+  cervical examination); flags (FHR outside 110-160, BP ≥ 140/90 amber and ≥ 160/110 red, pulse > 100 / > 120 or < 50,
+  fever ≥ 38, meconium amber, blood red, moulding 3, > 5 contractions in 10 min); `due` (FHR / contractions / pulse every
+  30 min, FHR every 15 min after full dilation, cervix and BP every 4 h, temperature every 2 h); stages (first from 4 cm,
+  second flagged over 3 h for a first baby / 2 h otherwise, third over 30 min) and PPH ≥ 500 / ≥ 1000 ml. **Thresholds
+  are constants at the top of `labour.py`: a doctor should review them before go-live.**
+- `close_delivery` (finishing the operation) refuses while a labour record is open, and takes cesarean / vaginal from
+  the record's mode when there is one (a labour that ends in a cesarean is written as one); vacuum / forceps / breech,
+  PPH and 3rd / 4th degree tears go into the history row's `complications` (`labour.outcome_detail`).
+- Screens: operation page tab "متابعة الولادة" (`theatre/partials/op_labour.html`, opens first while the record is open):
+  attention list, overdue list, the reading form, the partograph (`labour_partograph.html`, inline SVG with inline
+  colours so the PDF draws it too) + descent / FHR / BP / pulse charts (the obstetric chart builder with hours on the x
+  axis), the readings table, the summary. Theatre board (today): "في الولادة دلوقتي". PDF `theatre:labour_pdf`
+  (`templates/pdf/labour.html`, audited). Times typed as HH:MM mean the latest such moment not in the future
+  (`views._clock_time`: a labour runs past midnight).
+- New permission **`labour.record`** (doctor, theatre nurse, owner; implies theatre.view + pregnancy.view_basic):
+  reception books and admits but does not see the labour record. Migration `theatre/0006` adds it to existing doctor /
+  theatre-nurse clinic roles; `test_roles` adds it on top of the frozen 0007 lists.
+- Tests: `tests/test_phase34.py` (they reuse `test_theatre`'s fixtures by assignment, `clock, world = ...`: importing
+  them by name trips ruff's F811 once a helper takes `world` as a parameter).

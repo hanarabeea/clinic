@@ -4,6 +4,8 @@ from simple_history.admin import SimpleHistoryAdmin
 from .models import (
     Admission,
     ChecklistItem,
+    LabourObservation,
+    LabourRecord,
     Newborn,
     Operation,
     OperationConsumable,
@@ -74,3 +76,17 @@ class AdmissionAdmin(SimpleHistoryAdmin):
     list_filter = ("organization", "status", "room")
     raw_id_fields = ("patient", "operation", "emergency_case", "doctor", "admitted_by", "discharged_by")
     date_hierarchy = "admitted_at"
+
+
+class LabourObservationInline(admin.TabularInline):
+    model = LabourObservation
+    extra = 0
+    raw_id_fields = ("recorded_by", "removed_by")
+
+
+@admin.register(LabourRecord)
+class LabourRecordAdmin(SimpleHistoryAdmin):
+    list_display = ("operation", "organization", "started_at", "delivery_mode", "blood_loss_ml", "closed_at")
+    list_filter = ("organization", "delivery_mode")
+    raw_id_fields = ("operation", "closed_by", "started_by")
+    inlines = [LabourObservationInline]

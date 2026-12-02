@@ -48,6 +48,25 @@ view is the same list, a column per day.{% endcomment %}
 
 {% else %}
 <div class="space-y-5">
+  {% if in_labour %}
+  <section class="card overflow-hidden">
+    <h2 class="flex items-center gap-2 border-b border-stone-200 px-4 py-2.5 text-[15px] font-bold">{% icon "heartbeat" "size-4 text-brand" %}{% translate "في الولادة دلوقتي" %}</h2>
+    <ul class="divide-y divide-stone-100">
+      {% for lv in in_labour %}{% with op=lv.record.operation last=lv.observations|last %}
+      <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+        <a href="{% url 'theatre:operation' op.pk %}" class="font-bold hover:text-brand">{{ op.patient.full_name }}</a>
+        <span class="text-stone-600">{{ op.room.name }}</span>
+        {% if lv.latest_dilation is not None %}<span>{% translate "الفتح" %} <span class="num font-semibold" dir="ltr">{{ lv.latest_dilation }}</span> {% translate "سم" %}</span>{% endif %}
+        {% if lv.progress == "action" %}<span class="badge bg-red-50 font-semibold text-red-800">{% translate "عدّى خط الإجراء" %}</span>
+        {% elif lv.progress == "alert" %}<span class="badge bg-amber-50 font-semibold text-amber-900">{% translate "أبطأ من خط التنبيه" %}</span>{% endif %}
+        {% if lv.danger %}<span class="flex items-center gap-1 font-semibold text-red-700">{% icon "warning" "size-4" %}{% blocktranslate count n=lv.danger %}تنبيه خطير{% plural %}{{ n }} تنبيهات خطيرة{% endblocktranslate %}</span>{% endif %}
+        {% if lv.due %}<span class="flex items-center gap-1 text-amber-900">{% icon "clock" "size-4" %}{% for label, late in lv.due %}{{ label }}{% if not forloop.last %}، {% endif %}{% endfor %}</span>{% endif %}
+        {% if last %}<span class="num ms-auto text-xs text-stone-500" dir="ltr">{{ last.at|ampm }}</span>{% endif %}
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% for block in rooms %}
   <section class="card overflow-hidden">
     <h2 class="flex items-center gap-2 border-b border-stone-200 px-4 py-2.5 text-[15px] font-bold">{{ block.room.name }}
