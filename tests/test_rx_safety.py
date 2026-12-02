@@ -33,7 +33,8 @@ def _pregnant(world, weeks):
 
 
 def _make_drug(world, name, generic, form="قرص"):
-    return Drug.objects.create(organization=world["org"], name=name, generic_name=generic, form=form)
+    return Drug.objects.create(organization=world["org"], name=name, generic_name=generic, form=form,
+                               default_instructions="قرص يوميًا")  # fmt: skip
 
 
 def _rx(world, *names):
@@ -44,8 +45,9 @@ def _rx(world, *names):
 
 
 def _kinds(rx, **kw):
+    """The warnings these tests are about (a line added without a dose also warns: phase 30, tested on its own)."""
     rx.patient.refresh_from_db()
-    return [(w["kind"], w["level"]) for w in safety.warnings_for(rx, **kw)]
+    return [(w["kind"], w["level"]) for w in safety.warnings_for(rx, **kw) if w["kind"] != "dose"]
 
 
 # --- pregnancy ---------------------------------------------------------------------------------------------------

@@ -27,6 +27,24 @@
       cell.focus();
     });
   })();
+  // Keyboard-only prescription (phase 30): search → Enter adds → the dose cell has focus → Enter uses a shorthand
+  // reading when one is shown, else moves to the duration → Enter goes back to the search for the next medicine.
+  // Plain Enter inside our own cells only: no browser / system shortcut is taken.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    const cell = e.target;
+    if (!cell.matches?.(".rx-instr, .rx-duration")) return;
+    e.preventDefault();
+    const line = cell.closest("[data-item]");
+    if (cell.classList.contains("rx-instr")) {
+      const apply = line?.querySelector(".rx-hint-apply");
+      if (apply) { apply.click(); return; }
+      line?.querySelector(".rx-duration")?.focus();
+      return;
+    }
+    cell.dispatchEvent(new Event("change", { bubbles: true }));
+    document.getElementById("rx-search")?.focus();
+  });
   // Drug-category buttons in the prescription builder: one tap filters the search; the choice sticks (per doctor)
   // for the next drug, across re-renders, until another category or "الكل" is tapped.
   (() => {

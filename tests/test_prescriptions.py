@@ -143,7 +143,7 @@ def test_numbering_snapshots_and_immutability(world):
     assert rx.status == RxStatus.FINAL and rx.items.count() == 1  # original untouched
 
     second = services.draft_for_visit(world["visit"])
-    services.add_item(second, drug_name="Free text drug")
+    services.add_item(second, drug_name="Free text drug", instructions="قرص يوميًا")  # a line with no dose needs a tick
     assert services.finalize(second, by=world["doc"]).number == f"RX-{year}-00002"
 
 

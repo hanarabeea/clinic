@@ -129,6 +129,11 @@
           <span id="cell-{{ it.pk }}" class="w-4 shrink-0"></span>
           <span class="ms-auto flex shrink-0 items-center opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100" dir="rtl">
             {% if it.needs_review %}<button class="me-1 inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1 text-xs font-bold text-white hover:bg-amber-700" hx-post="{% url 'prescriptions:item_action' it.pk 'confirm' %}" hx-target="#rx-builder" hx-swap="outerHTML">{% icon "check" "size-3.5" %}{% translate "تأكيد" %}</button>{% endif %}
+            {% if it.drug_id %}<button type="button" class="btn-icon" title="{% translate 'بدائل بنفس المادة الفعالة' %}" aria-label="{% translate 'بدائل بنفس المادة الفعالة' %}"
+                    hx-get="{% url 'prescriptions:item_alternatives' it.pk %}" hx-target="#alt-{{ it.pk }}" hx-swap="innerHTML">{% icon "arrows-clockwise" "size-4" %}</button>{% endif %}
+            <button type="button" class="btn-icon {% if it.allow_substitute %}text-brand{% endif %}" aria-pressed="{% if it.allow_substitute %}true{% else %}false{% endif %}"
+                    title="{% translate 'اطبع: أو أي بديل بنفس المادة الفعالة' %}" aria-label="{% translate 'يقبل بديل' %}"
+                    hx-post="{% url 'prescriptions:item_action' it.pk 'substitute_ok' %}" hx-target="#rx-builder" hx-swap="outerHTML">{% icon "check-circle" "size-4" %}</button>
             {% if not it.drug_id and can.drug_manage %}<button class="btn-icon" title="{% translate 'ضيفه للكتالوج' %}" aria-label="{% translate 'ضيفه للكتالوج' %}" hx-post="{% url 'prescriptions:item_to_catalog' it.pk %}" hx-include="#rx-category" hx-target="#rx-builder" hx-swap="outerHTML">{% icon "books" %}</button>{% endif %}
             <button class="btn-icon disabled:opacity-30" hx-post="{% url 'prescriptions:item_action' it.pk 'up' %}" hx-target="#rx-builder" hx-swap="outerHTML" aria-label="{% translate 'لفوق' %}" {% if forloop.first %}disabled{% endif %}>{% icon "caret-up" "size-4" %}</button>
             <button class="btn-icon disabled:opacity-30" hx-post="{% url 'prescriptions:item_action' it.pk 'down' %}" hx-target="#rx-builder" hx-swap="outerHTML" aria-label="{% translate 'لتحت' %}" {% if forloop.last %}disabled{% endif %}>{% icon "caret-down" "size-4" %}</button>
@@ -137,12 +142,16 @@
           {% if it.needs_review %}<span class="flex w-full items-center gap-1 text-xs font-semibold text-amber-800 group-hover:hidden" dir="rtl">{% icon "microphone" "size-3.5" %}{% translate "من الصوت، راجعه واضغط تأكيد" %}</span>{% endif %}
         </div>
         <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 ps-0 sm:pe-8">
-          <input class="rx-cell rx-instr rx-paper-field min-w-[12rem] flex-[2_1_0]" dir="auto" value="{{ it.instructions }}" name="value" placeholder="{% translate 'الجرعة… مثلاً: قرص كل 8 ساعات بعد الأكل' %}" {% if focus_last and forloop.last %}autofocus{% endif %}
+          <input class="rx-cell rx-instr rx-paper-field min-w-[12rem] flex-[2_1_0]" dir="auto" value="{{ it.instructions }}" name="value" placeholder="{% translate 'الجرعة… أو اختصار: 1x3x5' %}" {% if focus_last and forloop.last %}autofocus{% endif %}
                  hx-post="{{ cell_url }}" hx-vals='{"field": "instructions"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'الجرعة' %}">
           <span class="text-stone-300">-</span>
           <input class="rx-cell rx-duration rx-paper-field min-w-[7rem] flex-[1_1_0]" dir="auto" value="{{ it.duration }}" name="value" placeholder="{% translate 'المدة… مثلاً: لمدة أسبوع' %}"
                  hx-post="{{ cell_url }}" hx-vals='{"field": "duration"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'المدة' %}">
         </div>
+        {% include "prescriptions/partials/dose_hint.html" with reading=None %}
+        {% if it.allow_substitute %}<p class="mt-1 text-xs text-brand">{% translate "هيتطبع: أو أي بديل بنفس المادة الفعالة" %}</p>{% endif %}
+        {% if it.dose_input %}<p class="mt-0.5 text-[11px] text-stone-400" dir="ltr">{% translate "اتكتبت" %}: {{ it.dose_input }}</p>{% endif %}
+        <div id="alt-{{ it.pk }}"></div>
       </li>
       {% empty %}
       <li class="py-10 text-center text-sm text-stone-500">{% translate "الروشتة فاضية. اختار تصنيف أو ابحث فوق." %}</li>

@@ -466,3 +466,40 @@ def void(rx, *, reason, by):
 
 def open_drafts_with_items(visit):
     return Prescription.objects.filter(visit=visit, status=RxStatus.DRAFT, items__isnull=False).distinct()
+
+
+# --- dose shorthand and alternatives (docs/plan/16 phase 30) -------------------------------------------------------
+
+
+def apply_shorthand(item, raw: str):
+    """The doctor pressed "استخدمها" on the reading of what they typed: the dose (and the duration, when one was typed)
+    become the Arabic text; the original and its structure are kept on the line. Nothing missing is filled in."""
+    from . import shorthand
+
+    _require_draft(item.prescription)
+    reading = shorthand.parse(raw, item.form)
+    if reading is None or not reading.ok:
+        raise PrescriptionError(reading.error if reading else _("مش اختصار معروف."))
+    item.instructions = reading.instructions[:250]
+    if reading.duration:
+        item.duration = reading.duration[:100]
+    item.dose_input, item.dose_parsed = raw.strip()[:60], reading.structure
+    item.save(update_fields=["instructions", "duration", "dose_input", "dose_parsed", "updated_at"])
+    return item
+
+
+def substitute(item, drug):
+    """Put another product (the doctor chose it from the alternatives) on this line; dose and duration stay."""
+    _require_draft(item.prescription)
+    old = item.drug_name
+    item.drug, item.drug_name, item.form = drug, drug.name[:150], drug.form or item.form
+    item.source_reason = (_("بديل لـ%(n)s") % {"n": old})[:200]
+    item.save(update_fields=["drug", "drug_name", "form", "source_reason", "updated_at"])
+    return item
+
+
+def toggle_substitute(item):
+    _require_draft(item.prescription)
+    item.allow_substitute = not item.allow_substitute
+    item.save(update_fields=["allow_substitute", "updated_at"])
+    return item

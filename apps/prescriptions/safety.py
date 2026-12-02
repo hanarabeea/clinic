@@ -179,6 +179,16 @@ def warnings_for(rx, state: PatientState | None = None, medications=None):
         else:
             seen[ident] = item.pk
 
+    from . import shorthand
+
+    for item in items:
+        dose = (item.instructions or "").strip()
+        if not dose:
+            out.append(_warning(f"dose:{item.pk}", "dose", CAUTION, f"{item.drug_name}: الجرعة مش مكتوبة"))
+        elif shorthand.looks_like(dose):
+            out.append(_warning(f"shorthand:{item.pk}", "dose", CAUTION,
+                                f"{item.drug_name}: الجرعة مكتوبة اختصار ({dose})، المريض ممكن مايفهمهاش"))  # fmt: skip
+
     state = patient_state(rx.patient) if state is None else state
     hays = {item.pk: _ingredients(item.drug_name, item.drug) for item in items}
     if state.pregnant:

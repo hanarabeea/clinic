@@ -1,0 +1,16 @@
+{% load i18n %}
+{% comment %}How a dose shorthand reads, under the dose cell (phase 30). Nothing changes until "استخدمها" (or Enter in the
+cell); an ambiguous one only says why. Swapped in out of band after each save of the dose.{% endcomment %}
+<div id="hint-{{ it.pk }}" {% if oob %}hx-swap-oob="true"{% endif %} class="rx-hint">
+  {% if reading %}
+  {% if reading.ok %}
+  <p class="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-sky-50 px-2 py-1 text-xs text-sky-900">
+    {% icon "lightning" "size-3.5" %}<span>{% translate "هتتكتب" %}: <b dir="auto">{{ reading.instructions }}{% if reading.duration %}، {{ reading.duration }}{% endif %}</b></span>
+    <button type="button" class="rx-hint-apply btn-secondary min-h-7 px-2 py-0.5 text-xs" hx-post="{% url 'prescriptions:item_action' it.pk 'shorthand' %}"
+            hx-vals='{"raw": "{{ reading.original|escapejs }}"}' hx-target="#rx-builder" hx-swap="outerHTML">{% translate "استخدمها" %} <kbd class="text-[10px] text-stone-500">Enter</kbd></button>
+  </p>
+  {% else %}
+  <p class="mt-1 flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">{% icon "warning" "size-3.5" %}{{ reading.error }}</p>
+  {% endif %}
+  {% endif %}
+</div>

@@ -223,8 +223,13 @@ def item_update(request, item_pk):
     except services.PrescriptionError as e:
         return render(request, "prescriptions/partials/cell_status.html", {"error": str(e)})
     rx = item.prescription
-    return render(request, "prescriptions/partials/cell_status.html",
-                  {"rx": rx, "warnings": safety.warnings_for(rx), "oob": True})  # fmt: skip
+    ctx = {"rx": rx, "warnings": safety.warnings_for(rx), "oob": True, "item": item}
+    if request.POST.get("field") == "instructions":
+        from . import shorthand
+
+        ctx["reading"] = shorthand.parse(item.instructions, item.form)  # shown under the cell; used only on a press
+        ctx["hint"] = True
+    return render(request, "prescriptions/partials/cell_status.html", ctx)
 
 
 @require_POST
@@ -240,6 +245,10 @@ def item_action(request, item_pk, action):
             services.move_item(item, action)
         elif action == "confirm":
             services.confirm_item(item)
+        elif action == "shorthand":
+            services.apply_shorthand(item, request.POST.get("raw", ""))
+        elif action == "substitute_ok":
+            services.toggle_substitute(item)
         else:
             raise Http404
     except services.PrescriptionError as e:
@@ -794,3 +803,38 @@ def _hidden_names(org, keys):
         else:
             out.append((k, k[1:]))
     return out
+
+
+# --- alternatives (docs/plan/16 phase 30) ----------------------------------------------------------------------------
+
+
+@require_perm("prescription.write")
+@desk_unlocked
+def item_alternatives(request, item_pk):
+    from . import alternatives
+
+    item = _item(request, item_pk)
+    found = alternatives.alternatives(item.drug) if item.drug_id else []
+    state = safety.patient_state(item.prescription.patient) if found else safety.NONE
+    rows = [(a, safety.drug_flags(a.drug, state)) for a in found]
+    return render(request, "prescriptions/partials/alternatives.html", {"item": item, "rows": rows})
+
+
+@require_POST
+@require_perm("prescription.write")
+@desk_unlocked
+def item_substitute(request, item_pk):
+    from . import alternatives
+
+    item = _item(request, item_pk)
+    rx = item.prescription
+    wanted = request.POST.get("drug", "")
+    allowed = {a.drug.pk: a.drug for a in alternatives.alternatives(item.drug)} if item.drug_id else {}
+    drug = allowed.get(int(wanted)) if wanted.isdigit() else None
+    if drug is None:
+        return _builder(request, rx, error=_("البديل ده مش متاح."))
+    try:
+        services.substitute(item, drug)
+    except services.PrescriptionError as e:
+        return _error(request, rx, e)
+    return _builder(request, rx)

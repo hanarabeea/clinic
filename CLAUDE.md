@@ -1345,3 +1345,25 @@ gotchas and conventions introduced in that phase.
   `diagnosis-changed` (sent by `clinical:visit_field` when the diagnosis is saved). URLs `prescriptions:suggestions`,
   `suggestion_add`, `suggestion_add_all`, `suggestion_hide`.
 - Tests: `tests/test_phase29.py`.
+
+## Alternatives, dose shorthand, keyboard notes (Phase 30, 2026-12-02)
+- `prescriptions/shorthand.py`: `parse(text, form)` → `Reading(ok, instructions, duration, error, structure)` or None
+  (not shorthand: nothing offered). Reads `1x3x5`, `1/2x2x10`, `5ml x3x5`, `1-0-1 5d|x7|2w|1m`, `bid/bd tid/tds
+  qid/qds qd/od hs prn` (+ quantity, + duration), `ق 3 ي 5` / `ك 2 ي 7`. The unit comes from the drug's form
+  (`UNIT_BY_FORM`); "ق" is قرص or قطرة **by the form only** (no form → refused), liquids need the ml. Ambiguous /
+  impossible input is refused with a reason; nothing missing is filled in.
+- Dose cell: autosave keeps what was typed; the save response adds `dose_hint.html` out of band (`#hint-<item>`) with
+  the reading and "استخدمها" (`item_action` `shorthand` → `services.apply_shorthand`: instructions = the Arabic,
+  duration filled only when typed, `dose_input` = original, `dose_parsed` = structure). Enter in the dose cell presses
+  it. Keyboard flow (`rx_js.html`): search Enter adds (focus lands on the new dose), dose Enter → reading or duration,
+  duration Enter → back to the search. Plain Enter in our cells only.
+- Safety: a line with no dose → warning `dose:<item>` (amber, needs a tick); a dose still in shorthand →
+  `shorthand:<item>`. `test_rx_safety._kinds` leaves the dose kind out (tested in `test_phase30`).
+- `prescriptions/alternatives.py`: same active ingredients (`generic_name`, brackets dropped:
+  "PARACETAMOL(ACETAMINOPHEN)"), the salt ignored for "same medicine" but named; strength from `Drug.strength` else the
+  product name (g → mg); exact = same ingredients + strength + form, else "محتاج تقدير" with each difference; "(N/A)"
+  products last. Line button (arrows icon) → `prescriptions:item_alternatives` → "بدّل" (`item_substitute`, only a
+  listed alternative; dose and duration stay; `source_reason` "بديل لـ..."). `PrescriptionItem.allow_substitute`
+  (check-circle button, `substitute_ok`) prints "أو أي بديل بنفس المادة الفعالة" on the PDF.
+- Dependency added (owner's OK, 2026-12-02): `segno` (QR codes, used in phase 32).
+- Tests: `tests/test_phase30.py`.

@@ -246,6 +246,11 @@ class PrescriptionItem(TenantScopedModel):
     # and why it was suggested. Later changes are in the item's history; the approval is the prescription's.
     source = models.CharField(max_length=20, choices=ItemSource.choices, blank=True, default="")
     source_reason = models.CharField(max_length=200, blank=True)
+    # dose shorthand (phase 30): what the doctor typed ("1x3x5") and how it was read, kept next to the printed text
+    dose_input = models.CharField(max_length=60, blank=True)
+    dose_parsed = models.JSONField(default=dict, blank=True)
+    # "or any brand with the same active ingredient" printed on the line (phase 30)
+    allow_substitute = models.BooleanField(_("يقبل بديل"), default=False)
 
     history = HistoricalRecords()
 

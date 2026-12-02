@@ -80,6 +80,7 @@ footer { margin-top: 3mm; border-top: 1px solid #ccc; padding-top: 2mm; font-siz
       <div class="dose"><span class="rtl" dir="auto">{{ it.instructions }}</span>{% if it.instructions and it.duration %} — {% endif %}<span class="rtl" dir="auto">{{ it.duration }}</span></div>
       {% endif %}
       {% if it.notes %}<div class="dose" style="font-size:9pt;color:#555"><span dir="auto" style="unicode-bidi:isolate">{{ it.notes }}</span></div>{% endif %}
+      {% if it.allow_substitute %}<div class="dose" style="font-size:9pt;color:#555"><span class="rtl" dir="rtl">أو أي بديل بنفس المادة الفعالة</span></div>{% endif %}
     </li>
     {% endfor %}
   </ol>
