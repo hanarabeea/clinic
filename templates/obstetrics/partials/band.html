@@ -30,7 +30,8 @@ date), her counts, what needs care and what is due. Re-reads itself when the pre
     <div class="min-w-0 flex-1 basis-56">
       <p class="ws-label">{% translate "مطلوب في الفترة دي" %}</p>
       <ul class="mt-0.5 text-xs">
-        {% for m in ob_due %}<li class="flex items-center gap-1.5 text-stone-800">{% icon "clock" "size-3.5 text-stone-400" %}{{ m.milestone.name }}</li>{% endfor %}
+        {% for m in ob_due %}<li class="text-stone-800"><span class="flex items-center gap-1.5">{% icon "clock" "size-3.5 text-stone-400" %}{{ m.milestone.name }}</span>{% if m.milestone.doctor_note and m.milestone.is_reviewed %}<span class="block ps-5 text-stone-600 whitespace-pre-line" dir="auto">{{ m.milestone.doctor_note }}</span>{% endif %}</li>{% endfor %}
+        {% if ob_unreviewed and can.clinical_edit %}<li><a class="link text-stone-500" href="{% url 'obstetrics:protocol_review' %}" target="_blank">{% translate "جدول المتابعة لسه ما اتراجعش من دكتور" %}</a></li>{% endif %}
         {% if ob_overdue %}<li class="flex items-center gap-1.5 font-semibold text-amber-800">{% icon "warning" "size-3.5" %}{% blocktranslate count n=ob_overdue %}محطة واحدة فات ميعادها ومش متعلّمة{% plural %}{{ n }} محطات فات ميعادها ومش متعلّمة{% endblocktranslate %}</li>{% endif %}
       </ul>
     </div>

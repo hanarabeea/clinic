@@ -3,7 +3,7 @@
   <div class="ws-title mb-0 flex-wrap">
     <h2>{% translate "الروشتة" %}</h2>
     {% if rx.display_number %}<span class="badge num bg-stone-100 text-stone-700" dir="ltr">{{ rx.display_number }}</span>{% endif %}
-    <span class="badge {% if rx.status == 'final' %}bg-green-50 text-green-800{% elif rx.status == 'voided' %}bg-red-50 text-red-800{% else %}bg-amber-50 text-amber-900{% endif %}">{{ rx.get_status_display }}</span>
+    {% with st=rx.state %}<span id="rx-state-badge" data-state="{{ st }}" class="badge {% if st == 'voided' %}bg-red-50 text-red-800{% elif st == 'draft' or st == 'review' %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{{ rx.state_label }}</span>{% endwith %}
     {% if rx.revision_of_id and rx.is_editable %}<span class="text-xs font-normal text-stone-500">{% blocktranslate with n=rx.revision %}نسخة معدلة R{{ n }}{% endblocktranslate %}</span>{% endif %}
     {% for r in revisions %}<a href="{% url 'prescriptions:pdf' r.pk %}" target="_blank" class="text-xs font-normal text-stone-500 underline" dir="ltr">{{ r }}</a>{% endfor %}
     {% if rx.is_editable and has_previous and items %}

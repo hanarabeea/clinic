@@ -63,3 +63,20 @@ then stop for approval.
 - Settings → "اقتراحات الروشتة" per doctor: see what was learned (drug, how often, usual dose / duration, diagnoses),
   hide one drug from suggestions, switch suggestions off, reset (learn only from approvals after today).
 - Reception 403 / other clinic 404; quality gates green; `tests/test_phase29.py`.
+
+### Phase 33: what was built
+
+- Pregnancy protocol = the clinic's existing milestone schedule (phase 12) with a doctor's note per row and a review
+  stamp (`Milestone.doctor_note`, `reviewed_by`, `reviewed_at`). A note shows on the pregnancy band only once a doctor
+  reviewed the row (`obstetrics:protocol_review`, clinical.edit); any change to a row's weeks, name, tests or note takes
+  the review off. The program never adds a medicine because of the week.
+- One review sheet on "إنهاء الكشف" (`clinical:finish_review`): diagnosis, plan and notes, the prescription line by line
+  (and whether it is about to be approved and printed), dictated lines still to confirm, safety warnings still to tick,
+  investigations, the follow-up date, the advice, what the patient will be sent automatically, and what is empty.
+  Read only: it creates nothing and never blocks (the prescription's own checks still stop its approval).
+- States (computed, never stored): draft, awaiting review (dictated lines to confirm), approved, printed, sent (a copy or
+  the schedule reached the patient), voided. Shown on the builder and the patient's prescription list
+  (`services.with_states` for lists).
+- Concurrent edits: `draft_for_visit` locks the visit row (one draft per visit even with two tabs); every draft edit
+  re-reads the prescription's status from the database, so a tab still holding an approved prescription as a draft is
+  refused ("اتعتمدت من شاشة تانية").

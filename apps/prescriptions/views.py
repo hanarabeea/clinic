@@ -565,7 +565,7 @@ def patient_prescriptions(request, patient_pk):
         "prescriptions/partials/patient_list.html",
         # Reception (reprint only) sees numbers and dates — not the drugs (04 §4.3).
         {
-            "prescriptions": rxs.prefetch_related("items") if sees_medical else rxs,
+            "prescriptions": services.with_states(rxs.prefetch_related("items") if sees_medical else rxs),
             "show_items": sees_medical,
             "can_print": printable,
         },

@@ -757,3 +757,11 @@ def intake_questions(request):
         "kinds": IntakeKind.choices, "targets": IntakeTarget.choices, "tab": "intake",
     }  # fmt: skip
     return render(request, "clinical/intake_questions.html", ctx)
+
+
+@require_perm("clinical.edit")
+@desk_unlocked
+def finish_review(request, pk):
+    """The dialog before finishing (docs/plan/16 phase 33): what the doctor is about to sign, in one place."""
+    visit = _visit(request, pk)
+    return render(request, "clinical/partials/finish_review.html", {"r": workspace.finish_review(visit)})

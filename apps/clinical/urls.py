@@ -13,6 +13,7 @@ urlpatterns = [
     path("desk/visits/<int:pk>/", views.visit_view, name="visit"),
     path("desk/visits/<int:pk>/field/", views.visit_field, name="visit_field"),
     path("desk/visits/<int:pk>/finish/", views.visit_finish, name="visit_finish"),
+    path("desk/visits/<int:pk>/finish/review/", views.finish_review, name="finish_review"),
     path("desk/visits/<int:pk>/compare/<int:other_pk>/", views.visit_compare, name="visit_compare"),
     path("desk/visits/<int:pk>/intake/<int:answer_pk>/confirm/", views.intake_confirm, name="intake_confirm"),
     path("desk/visits/<int:pk>/intake/confirm-all/", views.intake_confirm_all, name="intake_confirm_all"),

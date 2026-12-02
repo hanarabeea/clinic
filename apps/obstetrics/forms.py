@@ -121,7 +121,8 @@ class ProfileForm(forms.ModelForm):
 class MilestoneForm(forms.ModelForm):
     class Meta:
         model = Milestone
-        fields = ["name", "kind", "from_week", "to_week", "rh_negative_only", "is_active"]
+        fields = ["name", "kind", "from_week", "to_week", "rh_negative_only", "doctor_note", "is_active"]
+        widgets = {"doctor_note": forms.Textarea(attrs={"rows": 3, "dir": "auto"})}
 
     def __init__(self, *args, org=None, **kwargs):
         super().__init__(*args, **kwargs)

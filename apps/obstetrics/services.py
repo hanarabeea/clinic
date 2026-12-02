@@ -605,3 +605,28 @@ def notify_milestones(now=None) -> int:
             )  # fmt: skip
             queued += 1 if rows else 0
     return queued
+
+
+# --- the clinic's protocol, reviewed by a doctor (docs/plan/16 phase 33) ---------------------------------------------
+
+
+def save_milestone(milestone, *, changed=()):
+    """Save a schedule row; a change to what it says (weeks, name, tests, the doctor's note) takes the review off, so
+    a protocol nobody re-read is never shown as reviewed."""
+    if milestone.pk and set(changed) & set(Milestone.REVIEWED_FIELDS):
+        milestone.reviewed_at = None
+        milestone.reviewed_by = None
+    milestone.save()
+    return milestone
+
+
+def review_milestones(org, *, by, pks=None):
+    """A doctor marks the schedule (or some rows) as reviewed. Returns how many rows changed."""
+    rows = Milestone.objects.for_org(org).filter(is_active=True, reviewed_at__isnull=True)
+    if pks is not None:
+        rows = rows.filter(pk__in=list(pks))
+    return rows.update(reviewed_at=timezone.now(), reviewed_by=by)
+
+
+def unreviewed_count(org) -> int:
+    return Milestone.objects.for_org(org).filter(is_active=True, reviewed_at__isnull=True).count()

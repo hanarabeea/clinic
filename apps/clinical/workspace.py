@@ -4,7 +4,7 @@ previous visit". Nothing here infers clinical facts: an item is shown only when 
 
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.db import transaction
@@ -349,3 +349,60 @@ def comparison(visit, prev) -> list[Compared]:
             state = "missing_now" if b else "missing_before"
         rows.append(Compared(label, unit, b, before_on, n, state))
     return rows
+
+
+# --- the review before finishing (docs/plan/16 phase 33) ------------------------------------------------------------
+
+
+@dataclass
+class FinishReview:
+    visit: object
+    rx: object = None  # the visit's draft with lines, else its latest final prescription
+    items: list = field(default_factory=list)
+    requests: list = field(default_factory=list)
+    to_confirm: int = 0  # dictated lines still to confirm
+    warnings: list = field(default_factory=list)  # safety warnings that need a tick
+    followup_date: object = None
+    sends: list = field(default_factory=list)  # what goes to the patient after finishing ("الروشتة", ...)
+    missing: list = field(default_factory=list)  # what is empty (never blocks)
+
+    @property
+    def will_finalize(self):
+        return self.rx is not None and self.rx.status == "draft" and bool(self.items)
+
+
+def finish_review(visit) -> FinishReview:
+    """Everything the doctor is about to sign in one place: the diagnosis and notes, the prescription (what will be
+    approved and printed), the investigations, the follow-up date, the advice and what the patient will be sent.
+    Read only: it creates nothing (not even an empty draft) and never blocks the finish."""
+    from apps.notifications.models import NotificationSettings
+    from apps.prescriptions import safety
+    from apps.prescriptions.models import Prescription, RxStatus
+
+    review = FinishReview(visit)
+    rxs = Prescription.objects.filter(visit=visit).exclude(status=RxStatus.VOIDED).prefetch_related("items", "requests")
+    draft = next((r for r in rxs.filter(status=RxStatus.DRAFT).order_by("-created_at") if r.items.all()), None)
+    rx = draft or rxs.filter(status=RxStatus.FINAL).order_by("-issued_at").first()
+    if rx is not None:
+        review.rx = rx
+        review.items = list(rx.items.all())
+        review.requests = list(rx.requests.all())
+        if rx.status == RxStatus.DRAFT:
+            review.to_confirm = sum(1 for i in review.items if i.needs_review)
+            review.warnings = [w for w in safety.warnings_for(rx) if w["needs_ack"]]
+    today = timezone.localtime(timezone.now(), CAIRO).date()
+    if rx is not None and rx.next_visit_date:
+        review.followup_date = rx.next_visit_date
+    elif visit.followup_after_days:
+        review.followup_date = today + timedelta(days=visit.followup_after_days)
+    patient = visit.patient
+    if rx is not None and review.items and patient.messaging_consent:
+        ns = NotificationSettings.for_org(visit.organization)
+        if ns.send_prescription_after_visit and rx.send_to_patient:
+            review.sends.append(_("الروشتة (PDF)"))
+    for name, label in (("chief_complaint", _("الشكوى")), ("examination", _("الفحص")), ("diagnosis", _("التشخيص"))):
+        if not (getattr(visit, name) or "").strip():
+            review.missing.append(label)
+    if review.followup_date is None:
+        review.missing.append(_("ميعاد الإعادة"))
+    return review

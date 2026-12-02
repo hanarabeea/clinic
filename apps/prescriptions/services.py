@@ -36,8 +36,13 @@ class PrescriptionError(Exception):
 # --- drafts & items --------------------------------------------------------------------------
 
 
+@transaction.atomic
 def draft_for_visit(visit):
-    """The visit's open draft (created on first use)."""
+    """The visit's open draft (created on first use). The visit row is locked first, so two tabs (or a double click)
+    opening the builder at once still end up with one draft."""
+    from apps.clinical.models import Visit
+
+    Visit.objects.select_for_update().filter(pk=visit.pk).first()
     rx = (
         Prescription.objects.filter(visit=visit, status=RxStatus.DRAFT, revision_of__isnull=True)
         .order_by("-created_at")
@@ -61,8 +66,14 @@ def _suggested_next_visit(visit):
 
 
 def _require_draft(rx):
+    """Edits are checked against the status in the database, not the object in hand: a builder open in a second tab
+    (or a request racing the finalize) must not change a prescription that was approved meanwhile."""
     if not rx.is_editable:
         raise PrescriptionError(_("الروشتة دي معتمدة، اعمل نسخة معدلة."))
+    status = Prescription.objects.filter(pk=rx.pk).values_list("status", flat=True).first()
+    if status is not None and status != RxStatus.DRAFT:
+        rx.status = status
+        raise PrescriptionError(_("الروشتة دي اتعتمدت من شاشة تانية. افتحها من جديد."))
 
 
 def search_drugs(org, q, limit=8, *, category=None):
@@ -585,3 +596,36 @@ def send_schedule(rx, *, by=None):
     if not rows:
         raise PrescriptionError(_("مفيش نص رسالة للجدول (الإعدادات ← الرسايل)."))
     return rows
+
+
+def with_states(rxs):
+    """Set every prescription's state in two queries (lists): see `Prescription.state`."""
+    from apps.notifications.models import MessageStatus, ScheduledMessage
+
+    rxs = list(rxs)
+    ids = [rx.pk for rx in rxs]
+    sent = set(
+        ScheduledMessage.objects.filter(prescription_id__in=ids, status=MessageStatus.SENT).values_list(
+            "prescription_id", flat=True
+        )
+    )
+    keys = ScheduledMessage.objects.filter(
+        status=MessageStatus.SENT, dedupe_key__startswith="rxsched:", patient_id__in={rx.patient_id for rx in rxs}
+    ).values_list("dedupe_key", flat=True)
+    for key in keys:
+        part = key.split(":")[1]
+        if part.isdigit():
+            sent.add(int(part))
+    review = set(
+        PrescriptionItem.objects.filter(prescription_id__in=ids, needs_review=True).values_list(
+            "prescription_id", flat=True
+        )
+    )
+    for rx in rxs:
+        if rx.status == RxStatus.VOIDED:
+            rx._rx_state = "voided"
+        elif rx.status == RxStatus.DRAFT:
+            rx._rx_state = "review" if rx.pk in review else "draft"
+        else:
+            rx._rx_state = "sent" if rx.pk in sent else "printed" if rx.printed_at else "approved"
+    return rxs

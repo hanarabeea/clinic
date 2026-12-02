@@ -1,0 +1,60 @@
+{% load i18n %}
+{% comment %}The review before finishing (docs/plan/16 phase 33): what the doctor is about to sign, in one place. Nothing here
+blocks: an empty field is said, the prescription's own checks (warnings, dictated lines) still stop its approval.{% endcomment %}
+<div id="finish-review" class="space-y-3">
+  <section>
+    <h3 class="ws-label">{% translate "التشخيص" %}</h3>
+    {% if r.visit.diagnosis %}<p class="font-semibold whitespace-pre-line" dir="auto">{{ r.visit.diagnosis }}</p>{% else %}<p class="text-amber-800">{% translate "مفيش تشخيص مكتوب." %}</p>{% endif %}
+    {% if r.visit.plan %}<p class="mt-1 text-stone-700 whitespace-pre-line" dir="auto"><span class="text-stone-500">{% translate "الخطة:" %}</span> {{ r.visit.plan }}</p>{% endif %}
+    {% if r.visit.notes %}<p class="mt-1 text-stone-700 whitespace-pre-line" dir="auto"><span class="text-stone-500">{% translate "ملاحظات:" %}</span> {{ r.visit.notes }}</p>{% endif %}
+  </section>
+
+  <section class="border-t border-stone-200 pt-3">
+    <h3 class="ws-label flex items-center gap-2">{% translate "الروشتة" %}
+      {% if r.rx and r.items %}<span class="badge {% if r.will_finalize %}bg-amber-50 text-amber-900{% else %}bg-green-50 text-green-800{% endif %}">{% if r.will_finalize %}{% translate "هتتعتمد وتتطبع" %}{% else %}{{ r.rx.state_label }}{% endif %}</span>{% endif %}
+    </h3>
+    {% if r.items %}
+    <ol class="space-y-1">
+      {% for it in r.items %}
+      <li class="flex flex-wrap gap-x-2"><span class="font-semibold" dir="ltr">{{ it.drug_name }}</span><span class="text-stone-600" dir="auto">{{ it.instructions|default:"" }}{% if it.duration %} · {{ it.duration }}{% endif %}</span>{% if not it.instructions %}<span class="text-amber-800">{% translate "من غير جرعة" %}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% if r.to_confirm %}<p class="notice notice-warn mt-2">{% icon "microphone" "size-4 shrink-0" %}{% blocktranslate count n=r.to_confirm %}سطر متملي بالصوت لسه محتاج تأكيد{% plural %}{{ n }} سطور متملية بالصوت لسه محتاجة تأكيد{% endblocktranslate %}</p>{% endif %}
+    {% if r.warnings %}
+    <div class="notice notice-warn mt-2 block">
+      <p class="font-semibold">{% translate "تحذيرات محتاجة تأكيد في الروشتة:" %}</p>
+      <ul class="mt-1 list-inside list-disc">{% for w in r.warnings %}<li>{{ w.text }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% else %}<p class="text-stone-600">{% translate "مفيش أدوية." %}</p>{% endif %}
+  </section>
+
+  {% if r.requests %}
+  <section class="border-t border-stone-200 pt-3">
+    <h3 class="ws-label">{% translate "الطلبات" %}</h3>
+    <p dir="ltr" class="text-end">{% for q in r.requests %}{{ q.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  </section>
+  {% endif %}
+
+  <section class="border-t border-stone-200 pt-3">
+    <h3 class="ws-label">{% translate "الإعادة" %}</h3>
+    {% if r.followup_date %}<p class="font-semibold">{{ r.followup_date|day }}</p>{% else %}<p class="text-amber-800">{% translate "مش محددة." %}</p>{% endif %}
+  </section>
+
+  {% if r.rx.advice %}
+  <section class="border-t border-stone-200 pt-3">
+    <h3 class="ws-label">{% translate "نصايح للمريض" %}</h3>
+    <p class="whitespace-pre-line" dir="auto">{{ r.rx.advice }}</p>
+  </section>
+  {% endif %}
+
+  <section class="border-t border-stone-200 pt-3">
+    <h3 class="ws-label">{% translate "هيتبعت للمريض" %}</h3>
+    {% if r.sends %}<p>{{ r.sends|join:" · " }}</p>{% else %}<p class="text-stone-600">{% translate "مفيش حاجة هتتبعت لوحدها." %}</p>{% endif %}
+    {% if r.items %}<p class="text-xs text-stone-500">{% translate "جدول الأدوية بيتبعت من الروشتة بعد الاعتماد (زرار «ابعته للمريض»)." %}</p>{% endif %}
+  </section>
+
+  {% if r.missing %}
+  <p class="notice notice-warn">{% icon "warning" "size-4 shrink-0" %}{% translate "فاضي:" %} {{ r.missing|join:"، " }}</p>
+  {% endif %}
+</div>

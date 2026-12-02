@@ -1410,3 +1410,20 @@ gotchas and conventions introduced in that phase.
   (a later final revision) / expired (`verify_days`, 0 = never) / unknown (404).
 - `Prescription.printed_at` is set when a final prescription is printed (`?mode=print`), for phase 33's states.
 - Tests: `tests/test_phase32.py`.
+
+## Protocol review, finish review, Rx states notes (Phase 33, 2026-12-02)
+- Pregnancy protocol = the existing `Milestone` schedule + `doctor_note`, `reviewed_by`, `reviewed_at`
+  (`Milestone.REVIEWED_FIELDS`). Save rows through `obstetrics.services.save_milestone(obj, changed=form.changed_data)`
+  (the form view and the admin do): a change to those fields clears the review. `review_milestones(org, by, pks=None)`,
+  `unreviewed_count`. Screen `obstetrics:protocol_review` (`/desk/pregnancy-protocol/`, clinical.edit, OB/GYN only);
+  the band shows a due row's note only when reviewed, and a link "لسه ما اتراجعش" (context `ob_unreviewed`).
+  Messages (`milestone_due`) are unchanged by the review.
+- Finish review: `clinical.workspace.finish_review(visit)` → `FinishReview` (read only, never creates a draft);
+  `clinical:finish_review` (clinical.edit) renders `clinical/partials/finish_review.html` into `#finish-checks`
+  (`finishVisit()` shows its old client-side list while it loads).
+- `Prescription.state` / `state_label`: draft / review / approved / printed / sent / voided, computed (one query for a
+  draft or a final one); lists use `services.with_states(rxs)` (sets `_rx_state`; never name it `_state`, Django's
+  model state lives there). "sent" = a SENT outbox row with the prescription FK or key `rxsched:<pk>:`.
+- `draft_for_visit` is atomic and locks the visit row; `_require_draft` re-reads the status from the database (a
+  stale object of an approved prescription raises "اتعتمدت من شاشة تانية").
+- Tests: `tests/test_phase33.py`.

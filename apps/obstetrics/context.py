@@ -51,6 +51,7 @@ def overview(patient, on=None) -> dict:
         ctx["ob_due"] = [m for m in rows if m.state == "due"]
         # not ticked here and past its weeks: one quiet count (a woman first seen late had them done elsewhere)
         ctx["ob_overdue"] = sum(1 for m in rows if m.state == "overdue")
+        ctx["ob_unreviewed"] = any(not m.milestone.is_reviewed for m in rows)
     return ctx
 
 

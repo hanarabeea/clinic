@@ -240,6 +240,39 @@ class Prescription(TenantScopedModel):
     def is_editable(self):
         return self.status == RxStatus.DRAFT
 
+    STATE_LABELS = {
+        "draft": _("مسودة"),
+        "review": _("محتاجة مراجعة"),
+        "approved": _("معتمدة"),
+        "printed": _("اتطبعت"),
+        "sent": _("اتبعتت للمريض"),
+        "voided": _("ملغية"),
+    }
+
+    @property
+    def state(self) -> str:
+        """Where it stands (docs/plan/16 phase 33), computed, never stored: a draft with lines still to confirm is
+        "review"; a final one is "sent" once a copy or the schedule reached the patient, else "printed" once printed.
+        Lists set `_rx_state` for all rows at once (`services.with_states`)."""
+        if getattr(self, "_rx_state", None):
+            return self._rx_state
+        if self.status == RxStatus.VOIDED:
+            return "voided"
+        if self.status == RxStatus.DRAFT:
+            return "review" if self.items.filter(needs_review=True).exists() else "draft"
+        from apps.notifications.models import MessageStatus, ScheduledMessage
+
+        sent = ScheduledMessage.objects.filter(status=MessageStatus.SENT).filter(
+            models.Q(prescription=self) | models.Q(dedupe_key__startswith=f"rxsched:{self.pk}:")
+        )
+        if sent.exists():
+            return "sent"
+        return "printed" if self.printed_at else "approved"
+
+    @property
+    def state_label(self):
+        return self.STATE_LABELS[self.state]
+
 
 class PrescriptionItem(TenantScopedModel):
     prescription = models.ForeignKey(Prescription, on_delete=models.CASCADE, related_name="items")

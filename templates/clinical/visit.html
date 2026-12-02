@@ -106,7 +106,7 @@ in a drawer over the page, so the visit being written is never left (or reloaded
 <dialog id="finish-dialog" class="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-ink-panel/45">
   <div class="space-y-4 p-5">
     <h2 class="text-lg font-bold">{% translate "إنهاء الكشف" %}</h2>
-    <ul id="finish-checks" class="space-y-1.5 text-sm"></ul>
+    <div id="finish-checks" class="max-h-[60vh] space-y-3 overflow-y-auto text-sm"></div>
     <p id="finish-error" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800" role="alert"></p>
     <div class="flex flex-wrap justify-end gap-2">
       <button type="button" class="btn-ghost" onclick="document.getElementById('finish-dialog').close()">{% translate "رجوع" %}</button>
@@ -212,6 +212,8 @@ in a drawer over the page, so the visit being written is never left (or reloaded
     if (window.flushVisit) await window.flushVisit();
     const rx = rxState();
     const fu = val("f-followup");
+    // the review comes from the server (diagnosis, prescription, investigations, follow-up, what the patient gets);
+    // the short list below is only what shows while it loads, or if it can't.
     const rows = [
       [T.complaint, !!val("f-chief_complaint"), T.empty],
       [T.exam, !!val("f-examination"), T.empty],
@@ -219,8 +221,10 @@ in a drawer over the page, so the visit being written is never left (or reloaded
     ];
     if (rx) rows.push([T.rx, rx.items > 0, T.noRx, rx.items > 0 ? (rx.status === "draft" ? `${rx.items} · ${T.rxDraft}` : T.rxFinal) : ""]);
     rows.push([T.fu, !!fu, T.noFu, fu ? `${T.days} ${fu} ${T.dayUnit}` : ""]);
-    document.getElementById("finish-checks").innerHTML = rows.map(([label, ok, missing, extra]) =>
-      `<li class="flex gap-2 ${ok ? "text-stone-700" : "text-amber-700"}"><span class="font-bold">${ok ? "+" : "!"}</span><span class="font-semibold">${label}</span><span class="text-stone-500">${ok ? (extra || "") : missing}</span></li>`).join("");
+    const box = document.getElementById("finish-checks");
+    box.innerHTML = '<ul class="space-y-1.5">' + rows.map(([label, ok, missing, extra]) =>
+      `<li class="flex gap-2 ${ok ? "text-stone-700" : "text-amber-700"}"><span class="font-bold">${ok ? "+" : "!"}</span><span class="font-semibold">${label}</span><span class="text-stone-500">${ok ? (extra || "") : missing}</span></li>`).join("") + "</ul>";
+    {% if can.clinical_edit %}htmx.ajax("GET", "{% url 'clinical:finish_review' visit.pk %}", { target: "#finish-checks", swap: "innerHTML" });{% endif %}
     document.getElementById("finish-error").classList.add("hidden");
     document.getElementById("finish-go").textContent = rx && rx.items > 0 ? T.finishPrint : T.finish;
     document.getElementById("finish-dialog").showModal();

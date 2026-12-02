@@ -373,6 +373,18 @@ class Milestone(TenantScopedModel):
     tests = models.JSONField(_("التحاليل"), default=list, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+    # what the doctor should do or check in this window (the clinic's protocol, docs/plan/16 phase 33). Shown on the
+    # pregnancy band only once a doctor has reviewed the row; never a medicine the program would add by itself.
+    doctor_note = models.TextField(_("تعليمات للدكتور"), blank=True)
+    reviewed_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+")  # fmt: skip
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    REVIEWED_FIELDS = ("name", "kind", "from_week", "to_week", "rh_negative_only", "tests", "doctor_note")
+
+    @property
+    def is_reviewed(self):
+        return self.reviewed_at is not None
 
     class Meta:
         verbose_name = _("محطة متابعة")

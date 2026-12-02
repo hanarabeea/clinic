@@ -45,8 +45,14 @@ class AntenatalVisitAdmin(SimpleHistoryAdmin):
 
 @admin.register(Milestone)
 class MilestoneAdmin(admin.ModelAdmin):
-    list_display = ("name", "organization", "kind", "from_week", "to_week", "rh_negative_only", "is_active")
+    list_display = ("name", "organization", "kind", "from_week", "to_week", "is_active", "reviewed_at")
     list_filter = ("organization", "kind", "is_active")
+    readonly_fields = ("reviewed_by", "reviewed_at")
+
+    def save_model(self, request, obj, form, change):
+        from .services import save_milestone
+
+        save_milestone(obj, changed=form.changed_data if change else ())
 
 
 @admin.register(MilestoneCheck)

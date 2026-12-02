@@ -19,6 +19,7 @@ urlpatterns = [
     path("desk/pregnancies/<int:pk>/milestones/<int:milestone_pk>/", views.milestone_toggle, name="milestone"),
     path("desk/pregnancy-history/<int:pk>/remove/", views.history_remove, name="history_remove"),
     path("org/settings/pregnancy/", views.milestones, name="milestones"),
+    path("desk/pregnancy-protocol/", views.protocol_review, name="protocol_review"),
     path("org/settings/pregnancy/new/", views.milestone_edit, name="milestone_new"),
     path("org/settings/pregnancy/<int:pk>/", views.milestone_edit, name="milestone_edit"),
     path("desk/visits/<int:pk>/antenatal/", views.antenatal, name="antenatal"),

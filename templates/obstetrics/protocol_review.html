@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "مراجعة جدول متابعة الحمل" %}{% endblock %}
+{% block content %}
+{% comment %}A doctor reads the clinic's pregnancy schedule and marks it reviewed (docs/plan/16 phase 33). The program never
+adds a medicine because of the week: these rows are only what the clinic wrote, shown to the doctor once reviewed.{% endcomment %}
+<div class="page-head">
+  <h1>{% translate "مراجعة جدول متابعة الحمل" %}</h1>
+  {% if unreviewed %}
+  <span class="ms-auto"></span>
+  <form method="post">{% csrf_token %}<button class="btn-primary">{% icon "check" "size-4" %}{% translate "راجعتها كلها" %}</button></form>
+  {% endif %}
+</div>
+<p class="mb-4 max-w-2xl text-sm text-stone-600">{% translate "دي المحطات اللي العيادة كتبتها لكل حمل. تعليمات المحطة بتظهر للدكتور في ملف الحمل بس بعد ما دكتور يراجعها، وأي تعديل فيها بعد كده بيرجّعها لسه ما اتراجعتش. البرنامج عمره ما بيقترح دوا بسبب أسبوع الحمل." %}</p>
+<div class="card max-w-3xl overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "المحطة" %}</th><th class="text-end!">{% translate "الأسابيع" %}</th><th>{% translate "المراجعة" %}</th></tr></thead>
+    <tbody>
+      {% for m in milestones %}
+      <tr>
+        <td>
+          <span class="font-semibold">{{ m.name }}</span>{% if m.rh_negative_only %} <span class="text-xs text-stone-600">{% translate "للـRh السالب بس" %}</span>{% endif %}
+          {% if m.doctor_note %}<p class="text-xs text-stone-600 whitespace-pre-line" dir="auto">{{ m.doctor_note }}</p>{% endif %}
+        </td>
+        <td class="num text-end" dir="ltr">{{ m.from_week }}-{{ m.to_week }}</td>
+        <td>
+          {% if m.is_reviewed %}
+          <span class="badge bg-green-50 text-green-800">{% translate "اتراجعت" %}</span>
+          <span class="block text-xs text-stone-500">{{ m.reviewed_by.full_name|default:"" }} · {{ m.reviewed_at|day }}</span>
+          {% else %}
+          <form method="post">{% csrf_token %}<input type="hidden" name="milestone" value="{{ m.pk }}"><button class="btn-secondary min-h-8 px-2.5 py-1 text-xs">{% translate "راجعتها" %}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

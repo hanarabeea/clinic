@@ -386,7 +386,8 @@ def milestones(request):
     org = request.organization
     services.ensure_milestones(org)
     ctx = {
-        "milestones": Milestone.objects.for_org(org).order_by("from_week", "order", "id"),
+        "milestones": Milestone.objects.for_org(org).order_by("from_week", "order", "id").select_related("reviewed_by"),
+        "unreviewed": services.unreviewed_count(org),
         "tab": "pregnancy",
         "gyn_form": ObstetricSettingsForm(instance=ObstetricSettings.for_org(org)),
     }
@@ -406,7 +407,7 @@ def milestone_edit(request, pk=None):
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.organization = org
-        obj.save()
+        services.save_milestone(obj, changed=form.changed_data)
         audit.log("obstetrics.milestone", request=request, target=obj, summary=obj.name)
         return redirect("obstetrics:milestones")
     return render(request, "obstetrics/milestone_form.html", {"form": form, "milestone": milestone, "tab": "pregnancy"})
@@ -529,3 +530,26 @@ def cycle_pregnancy(request, pk):
         return _panel(request, cycle.patient, error=str(e))
     audit.log("pregnancy.started", request=request, target=cycle.patient, summary=f"EDD {pregnancy.edd:%Y-%m-%d}")
     return _panel(request, cycle.patient, changed=True)
+
+
+@require_perm("clinical.edit")
+def protocol_review(request):
+    """A doctor reads the clinic's pregnancy schedule and marks it reviewed (docs/plan/16 phase 33): its notes reach
+    the pregnancy band only after that, and any later change to a row takes the review off again."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+
+    _obgyn_or_404(request)
+    org = request.organization
+    services.ensure_milestones(org)
+    if request.method == "POST":
+        pk = request.POST.get("milestone")
+        n = services.review_milestones(org, by=request.user, pks=[pk] if pk and pk.isdigit() else None)
+        audit.log("obstetrics.protocol_reviewed", request=request, summary=str(n))
+        messages.success(request, _("اتعلّمت إنها اتراجعت."))
+        return redirect("obstetrics:protocol_review")
+    rows = Milestone.objects.for_org(org).filter(is_active=True).select_related("reviewed_by")
+    return render(request, "obstetrics/protocol_review.html", {
+        "milestones": rows.order_by("from_week", "order", "id"),
+        "unreviewed": services.unreviewed_count(org),
+    })  # fmt: skip

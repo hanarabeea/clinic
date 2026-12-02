@@ -11,13 +11,20 @@ over each pregnancy (done, due now, overdue), and the patient is reminded when a
 </div>
 {% include "partials/settings_tabs.html" %}
 <p class="mb-4 max-w-2xl text-sm text-stone-600">{% translate "دي المحطات اللي كل حمل بيعدّي عليها (تحاليل، سونار، حقن). الدكتور بيشوفها في ملف الحمل: اتعملت، وقتها دلوقتي، أو فاتت. والمريضة بتوصلها رسالة لما وقت المحطة يبدأ." %}</p>
+{% if unreviewed %}
+<p class="notice notice-warn mb-4 max-w-3xl">{% icon "warning" "size-4 shrink-0" %}
+  {% blocktranslate count n=unreviewed %}محطة واحدة لسه ما اتراجعتش من دكتور: تعليماتها مش بتظهر للدكتور في ملف الحمل لحد ما تتراجع.{% plural %}{{ n }} محطات لسه ما اتراجعتش من دكتور: تعليماتها مش بتظهر للدكتور في ملف الحمل لحد ما تتراجع.{% endblocktranslate %}
+  {% if can.clinical_edit %}<a class="link ms-auto" href="{% url 'obstetrics:protocol_review' %}">{% translate "راجعها" %}</a>{% endif %}
+</p>
+{% endif %}
 <div class="card max-w-3xl overflow-x-auto">
   <table class="data-table">
     <thead><tr><th>{% translate "المحطة" %}</th><th>{% translate "النوع" %}</th><th class="text-end!">{% translate "من أسبوع" %}</th><th class="text-end!">{% translate "لحد أسبوع" %}</th><th></th></tr></thead>
     <tbody>
       {% for m in milestones %}
       <tr class="{% if not m.is_active %}text-stone-500{% endif %}">
-        <td><span class="font-semibold">{{ m.name }}</span>{% if m.rh_negative_only %} <span class="text-xs text-stone-600">{% translate "للـRh السالب بس" %}</span>{% endif %}{% if not m.is_active %} <span class="badge bg-stone-200 text-stone-700">{% translate "متوقفة" %}</span>{% endif %}</td>
+        <td><span class="font-semibold">{{ m.name }}</span>{% if m.rh_negative_only %} <span class="text-xs text-stone-600">{% translate "للـRh السالب بس" %}</span>{% endif %}{% if not m.is_active %} <span class="badge bg-stone-200 text-stone-700">{% translate "متوقفة" %}</span>{% elif m.is_reviewed %} <span class="badge bg-green-50 text-green-800" title="{{ m.reviewed_by.full_name|default:'' }}">{% translate "اتراجعت" %}</span>{% else %} <span class="badge bg-amber-50 text-amber-900">{% translate "لسه ما اتراجعتش" %}</span>{% endif %}
+          {% if m.doctor_note %}<p class="text-xs text-stone-600 whitespace-pre-line" dir="auto">{{ m.doctor_note }}</p>{% endif %}</td>
         <td class="text-stone-600">{{ m.get_kind_display }}</td>
         <td class="num text-end" dir="ltr">{{ m.from_week }}</td>
         <td class="num text-end" dir="ltr">{{ m.to_week }}</td>
