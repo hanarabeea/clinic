@@ -42,6 +42,8 @@ ol.items li { margin-bottom: 3mm; page-break-inside: avoid; }
 .spacer { flex: 1; }
 .sign { display: flex; justify-content: space-between; margin-top: 6mm; font-size: 9.5pt; }
 footer .ltr { white-space: nowrap; }
+.verify { display: flex; align-items: center; gap: 2mm; margin-top: 2mm; font-size: 7pt; color: #555; }
+.verify svg { width: 16mm; height: 16mm; }
 footer { margin-top: 3mm; border-top: 1px solid #ccc; padding-top: 2mm; font-size: 8pt; color: #555; display: flex; justify-content: space-between; gap: 3mm; }
 .draft-mark { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 48pt; color: rgba(200, 0, 0, .12); transform: rotate(-20deg); font-weight: 700; }
 </style>
@@ -108,6 +110,7 @@ footer { margin-top: 3mm; border-top: 1px solid #ccc; padding-top: 2mm; font-siz
     <span>{% if rx.next_visit_date %}<b>الزيارة القادمة:</b> <span class="ltr">{{ rx.next_visit_date|date:"d/m/Y" }}</span>{% endif %}</span>
     <span>التوقيع: ____________</span>
   </div>
+  {% if qr %}<div class="verify"><span>{{ qr|safe }}</span><span class="rtl" dir="rtl">امسح الكود للتأكد إن الروشتة سليمة ومش ملغية</span></div>{% endif %}
 
   {% if mode == "full" %}
   <footer>

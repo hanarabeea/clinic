@@ -1394,3 +1394,19 @@ gotchas and conventions introduced in that phase.
   changed / same / missing_now / missing_before (never a judgement). Collapsible "مقارنة بالزيارة اللي فاتت" under the
   snapshot.
 - Tests: `tests/test_phase31.py`. `test_clinical.post_only` lists the new POST-only URLs.
+
+## Medication schedule and QR verification notes (Phase 32, 2026-12-02)
+- `prescriptions/schedule.py`: `rows(rx)` / `text(rx)` = the approved prescription in plain Arabic for the patient;
+  morning / midday / night **only** from a `1-0-1`-style reading (`dose_parsed.slots`) or words the doctor wrote
+  (`SLOT_WORDS`: الصبح / الفطار, الضهر / الغدا, بالليل / قبل النوم / العشا); "مرتين يوميًا" gets no invented times.
+  Builder (final prescription): "جدول الأدوية للمريض" preview + "ابعته للمريض" (`prescriptions:send_schedule`,
+  prescription.write) → `services.send_schedule` → outbox `RX_SCHEDULE` (template variable `{schedule}`, in
+  `LATER_EVENTS`), key `rxsched:<rx>`: once per prescription, consent required, status shown from the outbox row.
+- QR (`segno`, added with the owner's OK): `Prescription.verify_token` set at finalize (`new_verify_token`; older ones
+  get it on first print, `ensure_verify_token`). `pdf._context` puts `segno ... svg_inline(omitsize=True)` of
+  `SITE_URL/v/<token>/` next to the signature when `PrescriptionSettings.qr_on_print`. Public page
+  `prescriptions:verify` (`/v/<token>/`, rate-limited, noindex, no-store): clinic, number, date, doctor, how many
+  medicines; **never the patient or the medicine names**. `services.verification(token)` → valid / voided / replaced
+  (a later final revision) / expired (`verify_days`, 0 = never) / unknown (404).
+- `Prescription.printed_at` is set when a final prescription is printed (`?mode=print`), for phase 33's states.
+- Tests: `tests/test_phase32.py`.

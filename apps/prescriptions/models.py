@@ -132,6 +132,13 @@ class PrescriptionSettings(TenantScopedModel):
         help_text=_("على الجهاز: من غير إنترنت (لازم يتسطب مرة واحدة). المتصفح: Chrome / Edge ومحتاج إنترنت."),
     )
     reception_can_reprint = models.BooleanField(_("الاستقبال تقدر تعيد طباعة الروشتات"), default=False)
+    verify_days = models.PositiveSmallIntegerField(
+        _("كود التحقق (QR) صالح لمدة (يوم)"),
+        default=90,
+        validators=[MaxValueValidator(3650)],
+        help_text=_("بعدها الصيدلي يشوف إن الروشتة قديمة. 0 = من غير مدة."),
+    )
+    qr_on_print = models.BooleanField(_("اطبع كود تحقق (QR) على الروشتة"), default=True)
     lactation_months = models.PositiveSmallIntegerField(
         _("تحذيرات الرضاعة لحد كام شهر بعد الولادة"),
         default=6,
@@ -201,6 +208,9 @@ class Prescription(TenantScopedModel):
     issued_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name="+")  # fmt: skip
     void_reason = models.CharField(max_length=200, blank=True)
+    # the printed QR opens /v/<token>/ (phase 32): valid / voided / replaced / expired, no patient data
+    verify_token = models.CharField(max_length=24, blank=True, db_index=True)
+    printed_at = models.DateTimeField(null=True, blank=True)  # last printed (phase 33: the states)
 
     objects = OrgQuerySet.as_manager()
     history = HistoricalRecords()

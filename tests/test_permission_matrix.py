@@ -178,6 +178,7 @@ GATED = sorted(
 PUBLIC_PATIENT_PAGES = [
     "online:book", "online:book_days", "online:book_times", "online:book_details", "online:book_verify",
     "online:logo", "online:portal", "online:portal_cancel", "online:portal_move", "online:portal_prescription",
+    "online:portal_intake", "prescriptions:verify",
 ]  # fmt: skip
 
 

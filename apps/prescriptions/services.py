@@ -405,6 +405,7 @@ def finalize(rx, *, by, acknowledged=()):
     rx.allergy_ack = list(acknowledged)
     rx.status = RxStatus.FINAL
     rx.issued_at, rx.issued_by = now, by
+    rx.verify_token = new_verify_token()
     rx.save()
     Drug.objects.filter(pk__in=[i.drug_id for i in items if i.drug_id]).update(usage_count=F("usage_count") + 1)
     transaction.on_commit(lambda: ensure_pdf(rx))
@@ -503,3 +504,84 @@ def toggle_substitute(item):
     item.allow_substitute = not item.allow_substitute
     item.save(update_fields=["allow_substitute", "updated_at"])
     return item
+
+
+# --- verification (QR) and the patient's schedule (docs/plan/16 phase 32) -----------------------------------------
+
+
+def new_verify_token() -> str:
+    import secrets
+
+    return secrets.token_urlsafe(12)[:16]
+
+
+def ensure_verify_token(rx) -> str:
+    """Final prescriptions from before phase 32 get their token the first time they are printed."""
+    if rx.status != RxStatus.DRAFT and not rx.verify_token:
+        rx.verify_token = new_verify_token()
+        Prescription.objects.filter(pk=rx.pk, verify_token="").update(verify_token=rx.verify_token)
+        rx.refresh_from_db(fields=["verify_token"])
+    return rx.verify_token
+
+
+def verify_url(rx) -> str:
+    from django.conf import settings
+    from django.urls import reverse
+
+    return settings.SITE_URL.rstrip("/") + reverse("prescriptions:verify", args=[ensure_verify_token(rx)])
+
+
+def verification(token: str):
+    """(prescription or None, state): valid / voided / replaced / expired / unknown."""
+    if not token or len(token) > 24:
+        return None, "unknown"
+    rx = (
+        Prescription.objects.filter(verify_token=token)
+        .exclude(status=RxStatus.DRAFT)
+        .select_related("organization", "doctor")
+        .first()
+    )
+    if rx is None:
+        return None, "unknown"
+    if rx.status == RxStatus.VOIDED:
+        return rx, "voided"
+    root = rx.revision_of or rx
+    newer = (
+        Prescription.objects.filter(revision_of=root, status=RxStatus.FINAL, issued_at__gt=rx.issued_at)
+        .exclude(pk=rx.pk)
+        .exists()
+    )
+    if newer:
+        return rx, "replaced"
+    from datetime import timedelta
+
+    from .models import PrescriptionSettings
+
+    days = PrescriptionSettings.for_org(rx.organization).verify_days
+    if days and rx.issued_at and timezone.now() - rx.issued_at > timedelta(days=days):
+        return rx, "expired"
+    return rx, "valid"
+
+
+def mark_printed(rx):
+    Prescription.objects.filter(pk=rx.pk).update(printed_at=timezone.now())
+
+
+def send_schedule(rx, *, by=None):
+    """The patient's medication schedule on WhatsApp (after approval, with consent; one per prescription)."""
+    from apps.notifications import services as outbox
+    from apps.notifications.models import Event
+
+    from . import schedule
+
+    if rx.status != RxStatus.FINAL:
+        raise PrescriptionError(_("الجدول بيتبعت بعد اعتماد الروشتة بس."))
+    if not rx.patient.messaging_consent:
+        raise PrescriptionError(_("المريض مش موافق على الرسايل."))
+    rows = outbox.enqueue_for_patient(
+        org=rx.organization, patient=rx.patient, event=Event.RX_SCHEDULE, send_at=timezone.now(),
+        context={"schedule": schedule.text(rx)}, key=f"rxsched:{rx.pk}", by=by,
+    )  # fmt: skip
+    if not rows:
+        raise PrescriptionError(_("مفيش نص رسالة للجدول (الإعدادات ← الرسايل)."))
+    return rows

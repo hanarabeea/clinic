@@ -41,6 +41,7 @@ VARIABLES = {
     "method_name": "وسيلة منع الحمل",
     "due_date": "الميعاد",
     "patient_link": "لينك المريض",
+    "schedule": "جدول الأدوية",
 }
 
 MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
@@ -189,6 +190,7 @@ def sample_ctx(org) -> dict:
         next_visit_date=fmt_date((day + timedelta(days=14)).date()),
         method_name="لولب نحاس",
         patient_link="https://clinic.example/p/xxxxxxxx/",
+        schedule="1) Augmentin 1g: قرص 3 مرات يوميًا، لمدة 5 أيام",
         due_date=fmt_date((day + timedelta(days=10)).date()),
     )
     doctor = Doctor.objects.filter(organization=org).first()

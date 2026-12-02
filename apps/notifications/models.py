@@ -130,6 +130,7 @@ class Event(models.TextChoices):
     CONTRACEPTION_DUE = "contraception_due", _("ميعاد تغيير وسيلة منع الحمل")
     SCREENING_DUE = "screening_due", _("ميعاد مسحة عنق الرحم")
     PATIENT_LINK = "patient_link", _("لينك المريض")
+    RX_SCHEDULE = "rx_schedule", _("جدول الأدوية")
     RECALL = "recall", _("حملة تذكير")
     SYSTEM = "system", _("رد آلي")
     TEST = "test", _("تجربة")

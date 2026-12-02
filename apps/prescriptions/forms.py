@@ -21,6 +21,8 @@ class PrescriptionSettingsForm(forms.ModelForm):
             "voice_engine",
             "reception_can_reprint",
             "lactation_months",
+            "verify_days",
+            "qr_on_print",
         ]
 
     def clean(self):

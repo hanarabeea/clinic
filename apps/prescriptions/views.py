@@ -101,6 +101,15 @@ def _builder_ctx(request, rx, **extra):
     from .investigations import IMAGING, LABS
 
     ctx.update(_suggest_ctx(rx))
+    if rx.status == RxStatus.FINAL:
+        from apps.notifications.models import ScheduledMessage
+
+        from . import schedule
+
+        ctx["schedule_text"] = schedule.text(rx)
+        ctx["schedule_message"] = (
+            ScheduledMessage.objects.filter(dedupe_key__startswith=f"rxsched:{rx.pk}:").order_by("-id").first()
+        )
     ctx["requests"] = list(rx.requests.all())
     ctx["lab_requests"] = [r for r in ctx["requests"] if r.kind != "imaging"]
     ctx["imaging_requests"] = [r for r in ctx["requests"] if r.kind == "imaging"]
@@ -496,6 +505,8 @@ def rx_pdf(request, pk):
         except Exception:
             return HttpResponse(_("مش قادر أعمل الـPDF دلوقتي، جرب تاني."), status=503)
     audit.log("prescription.printed", request=request, target=rx, summary=f"{rx.display_number} {mode}")
+    if rx.status == RxStatus.FINAL and requested == "print":
+        services.mark_printed(rx)
     resp = HttpResponse(data, content_type="application/pdf")
     resp["Content-Disposition"] = f'inline; filename="{rx.display_number or "draft"}.pdf"'
     resp["X-Content-Type-Options"] = "nosniff"
@@ -838,3 +849,44 @@ def item_substitute(request, item_pk):
     except services.PrescriptionError as e:
         return _error(request, rx, e)
     return _builder(request, rx)
+
+
+# --- verification and the patient's schedule (docs/plan/16 phase 32) ------------------------------------------------
+
+
+def verify(request, token):
+    """Public page the printed QR opens: is this prescription valid, voided, replaced or old? Nothing about the patient
+    or the medicines (only how many)."""
+    from apps.core.ratelimit import ratelimit
+
+    @ratelimit("rx-verify", per_minute=30)
+    def _page(request):
+        rx, state = services.verification(token)
+        ctx = {"rx": rx, "state": state}
+        if rx is not None:
+            settings_ = getattr(rx.organization, "settings", None)
+            ctx.update({
+                "clinic": (settings_.clinic_name_ar if settings_ else "") or rx.organization.name_ar,
+                "doctor_name": (rx.doctor_snapshot or {}).get("name_ar") or str(rx.doctor),
+                "items": rx.items.count(),
+                "brand_settings": settings_,
+            })  # fmt: skip
+        resp = render(request, "prescriptions/verify.html", ctx, status=200 if rx else 404)
+        resp["X-Robots-Tag"] = "noindex, nofollow"
+        resp["Cache-Control"] = "no-store"
+        return resp
+
+    return _page(request)
+
+
+@require_POST
+@require_perm("prescription.write")
+@desk_unlocked
+def send_schedule(request, pk):
+    rx = _rx(request, pk)
+    try:
+        services.send_schedule(rx, by=request.user)
+    except services.PrescriptionError as e:
+        return _builder(request, rx, error=str(e))
+    audit.log("prescription.schedule_sent", request=request, target=rx.patient, summary=rx.display_number)
+    return _builder(request, rx, notice=_("الجدول اتجهز وهيتبعت على الواتساب."))

@@ -19,7 +19,16 @@ def _context(rx, mode):
     else:
         patient, doctor = rx.patient_snapshot, rx.doctor_snapshot
     issued = rx.issued_at or rx.updated_at
+    qr = ""
+    if rx.status != RxStatus.DRAFT and rx_settings.qr_on_print:
+        import segno
+
+        from .services import verify_url
+
+        # a link to the verification page only: valid / voided / replaced, never the patient or the medicines
+        qr = segno.make(verify_url(rx), error="m").svg_inline(scale=2, border=1, omitsize=True)
     return {
+        "qr": qr,
         "rx": rx,
         "items": list(rx.items.all()),
         # labs first, then imaging (the template groups them)

@@ -130,6 +130,12 @@ DEFAULT_TEMPLATES = [
         ),
         "email_subject": "مواعيدك وروشتاتك",
     },
+    {
+        "event": Event.RX_SCHEDULE,
+        "name_ar": "جدول الأدوية",
+        "body": "{first_name}، ده جدول أدويتك من {clinic_name}:\n{schedule}\nلو عندك سؤال كلّمنا: {clinic_phone}",
+        "email_subject": "جدول أدويتك",
+    },
     # The two below are for OB/GYN clinics only ("obgyn": seeding skips them elsewhere).
     {
         "event": Event.MILESTONE_DUE,
@@ -184,4 +190,5 @@ def templates_for(org) -> list[dict]:
 LATER_EVENTS = (
     Event.OPERATION_BOOKED, Event.OPERATION_REMINDER, Event.OPERATION_CHANGED, Event.MILESTONE_DUE, Event.POSTPARTUM,
     Event.WAITLIST_OFFER, Event.REPLY_CONFIRMED, Event.CONTRACEPTION_DUE, Event.SCREENING_DUE, Event.PATIENT_LINK,
+    Event.RX_SCHEDULE,
 )  # fmt: skip

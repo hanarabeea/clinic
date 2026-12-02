@@ -39,6 +39,8 @@
     <h2 class="flex items-center gap-1.5 text-[15px] font-bold">{% icon "shield-check" "size-4 text-stone-500" %}{% translate "تحذيرات الأمان" %}</h2>
     <p class="text-sm text-stone-600">{% translate "كل روشتة بتتراجع على حساسية المريض، والأدوية المكررة، والتداخلات بين الأدوية (مع بعض ومع الأدوية اللي المريض بياخدها)، والحمل لو فيه حمل متابَع." %}</p>
     <div class="max-w-xs">{% include "partials/field.html" with field=form.lactation_months %}</div>
+    <div class="max-w-xs">{% include "partials/field.html" with field=form.verify_days %}</div>
+    <label class="flex items-center gap-2 text-sm font-semibold">{{ form.qr_on_print }} {{ form.qr_on_print.label }}</label>
   </section>
 
   <section class="card space-y-4 p-4 sm:p-6" id="voice-settings">

@@ -1,0 +1,38 @@
+{% extends "base_page.html" %}
+{% load i18n %}
+{% block title %}{% translate "التحقق من روشتة" %}{% endblock %}
+{% block body %}
+{% comment %}What the QR on a printed prescription opens (docs/plan/16 phase 32): for the pharmacist, whether it is valid,
+voided, replaced by a corrected one, or old. Nothing about the patient or the medicines.{% endcomment %}
+<meta name="robots" content="noindex, nofollow">
+<div class="flex min-h-screen items-center justify-center bg-sand px-4 py-10">
+  <div class="card w-full max-w-sm space-y-3 p-5 text-center">
+    {% if rx %}
+    <p class="text-sm text-stone-600">{{ clinic }}</p>
+    {% if state == "valid" %}
+    <span class="mx-auto grid size-12 place-items-center rounded-full bg-green-700 text-white">{% icon "check" "size-7" %}</span>
+    <p class="text-lg font-bold text-green-800">{% translate "روشتة سليمة" %}</p>
+    {% elif state == "voided" %}
+    <span class="mx-auto grid size-12 place-items-center rounded-full bg-red-700 text-white">{% icon "x" "size-7" %}</span>
+    <p class="text-lg font-bold text-red-800">{% translate "الروشتة دي اتلغت" %}</p>
+    {% elif state == "replaced" %}
+    <span class="mx-auto grid size-12 place-items-center rounded-full bg-amber-600 text-white">{% icon "warning" "size-7" %}</span>
+    <p class="text-lg font-bold text-amber-900">{% translate "فيه نسخة معدلة أحدث من الروشتة دي" %}</p>
+    {% else %}
+    <span class="mx-auto grid size-12 place-items-center rounded-full bg-stone-500 text-white">{% icon "clock" "size-7" %}</span>
+    <p class="text-lg font-bold text-stone-700">{% translate "الروشتة قديمة (عدّت مدة التحقق)" %}</p>
+    {% endif %}
+    <dl class="space-y-1 text-sm">
+      <div class="flex justify-between"><dt class="text-stone-600">{% translate "رقم الروشتة" %}</dt><dd class="num font-semibold" dir="ltr">{{ rx.display_number }}</dd></div>
+      <div class="flex justify-between"><dt class="text-stone-600">{% translate "التاريخ" %}</dt><dd dir="ltr">{{ rx.issued_at|day }}</dd></div>
+      <div class="flex justify-between"><dt class="text-stone-600">{% translate "الدكتور" %}</dt><dd>{{ doctor_name }}</dd></div>
+      <div class="flex justify-between"><dt class="text-stone-600">{% translate "عدد الأدوية" %}</dt><dd class="num">{{ items }}</dd></div>
+    </dl>
+    <p class="text-xs text-stone-500">{% translate "قارن رقم الروشتة وعدد الأدوية باللي في الورقة." %}</p>
+    {% else %}
+    <p class="text-lg font-bold">{% translate "الكود ده مش معروف" %}</p>
+    <p class="text-sm text-stone-600">{% translate "الروشتة دي مش طالعة من النظام ده، أو الكود اتكتب غلط." %}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
