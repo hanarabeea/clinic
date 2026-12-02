@@ -23,7 +23,7 @@ TODAY = date(2026, 10, 5)  # the `midday` clock
 
 def _final_rx(world, *requests):
     rx = rx_services.draft_for_visit(world["visit"])
-    rx_services.add_item(rx, drug=None, drug_name="Panadol 500")
+    rx_services.add_item(rx, drug=None, drug_name="Panadol 500", instructions="قرص عند اللزوم")
     for name in requests:
         rx_services.add_request(rx, name)
     return rx_services.finalize(rx, by=world["doc"])
