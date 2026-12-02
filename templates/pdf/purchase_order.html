@@ -1,0 +1,64 @@
+{% load money %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+{{ font_css|safe }}
+@page { size: A4; margin: 16mm 14mm; }
+body { font-family: "Cairo", "Poppins", sans-serif; font-size: 10.5pt; color: #111; line-height: 1.6; margin: 0; }
+header { display: flex; align-items: center; gap: 4mm; border-bottom: 1px solid #999; padding-bottom: 3mm; margin-bottom: 5mm; }
+header img { height: 14mm; }
+h1 { font-size: 15pt; margin: 0; }
+.clinic { margin-inline-start: auto; text-align: left; color: #444; font-size: 9.5pt; }
+.ltr { direction: ltr; unicode-bidi: isolate; font-family: "Poppins", "Cairo", sans-serif; }
+table { width: 100%; border-collapse: collapse; }
+.meta td { padding: 0.6mm 0; vertical-align: top; }
+.meta td.k { color: #555; width: 30mm; }
+.lines { margin-top: 5mm; }
+.lines th { text-align: right; font-size: 9.5pt; color: #444; border-bottom: 1px solid #999; padding: 1.5mm 1mm; }
+.lines td { padding: 1.8mm 1mm; border-bottom: 1px solid #e3e3e3; }
+.n { text-align: left; white-space: nowrap; }
+.totals { width: 78mm; margin-top: 4mm; margin-inline-start: auto; }
+.totals td { padding: 1mm; }
+.totals tr.big td { font-weight: 700; border-top: 1px solid #999; }
+footer { margin-top: 12mm; color: #555; font-size: 9pt; }
+</style>
+</head>
+<body>
+<header>
+  {% if logo_uri %}<img src="{{ logo_uri }}" alt="">{% endif %}
+  <h1>أمر شراء</h1>
+  <div class="clinic">{{ settings.clinic_name_ar|default:org.name_ar }}{% if settings.phones %}<br><span class="ltr">{{ settings.phones|join:" / " }}</span>{% endif %}</div>
+</header>
+<table class="meta">
+  <tr><td class="k">الرقم</td><td><b class="ltr">{{ order.label }}</b></td></tr>
+  <tr><td class="k">التاريخ</td><td><span class="ltr">{{ order.date|date:"d/m/Y" }}</span></td></tr>
+  <tr><td class="k">إلى</td><td><b>{{ order.supplier.name }}</b>{% if order.supplier.phone %} <span class="ltr">{{ order.supplier.phone }}</span>{% endif %}</td></tr>
+  {% if order.expected_date %}<tr><td class="k">ميعاد التوريد</td><td><span class="ltr">{{ order.expected_date|date:"d/m/Y" }}</span></td></tr>{% endif %}
+  {% if order.status == "cancelled" %}<tr><td class="k">الحالة</td><td><b>ملغي</b></td></tr>{% endif %}
+</table>
+<table class="lines">
+  <thead><tr><th>البند</th><th>الوحدة</th><th class="n">الكمية</th>{% if show_prices %}<th class="n">السعر</th><th class="n">القيمة</th>{% endif %}</tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td>{{ line.description }}</td>
+      <td>{% if line.unit_name %}{{ line.unit_name }} ({{ line.factor|floatformat:"-3" }} {{ line.item.unit }}){% elif line.item %}{{ line.item.unit }}{% endif %}</td>
+      <td class="n"><span class="ltr">{{ line.quantity|floatformat:"-3" }}</span></td>
+      {% if show_prices %}<td class="n"><span class="ltr">{{ line.unit_price|money0 }}</span></td>
+      <td class="n"><span class="ltr">{{ line.value|money0 }}</span></td>{% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if show_prices %}
+<table class="totals">
+  <tr><td>قبل الضريبة</td><td class="n"><span class="ltr">{{ totals.net|money0 }}</span></td></tr>
+  {% if totals.vat %}<tr><td>الضريبة</td><td class="n"><span class="ltr">{{ totals.vat|money0 }}</span></td></tr>{% endif %}
+  <tr class="big"><td>الإجمالي المتوقع (جنيه)</td><td class="n"><span class="ltr">{{ totals.total|money0 }}</span></td></tr>
+</table>
+{% endif %}
+{% if order.notes %}<p>ملاحظات: {{ order.notes }}</p>{% endif %}
+<footer>برجاء إرسال الفاتورة برقم أمر الشراء <span class="ltr">{{ order.label }}</span>.</footer>
+</body>
+</html>

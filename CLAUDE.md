@@ -1498,3 +1498,34 @@ gotchas and conventions introduced in that phase.
   toggle`). Permissions: seeing = `patient.view_basic`, writing = `vitals.record` (its help text now says so), the
   schedule = `settings.manage`. No new permission.
 - Tests: `tests/test_phase35.py`.
+
+## Purchase orders and packs notes (Phase 36, 2026-12-02)
+- Plan 17 C. **Stock is always kept, issued and counted in the item's own unit (`StockItem.unit`).** A pack is
+  `inventory.ItemUnit` (item, name, factor > 1, one `is_default` per item, switched off never deleted, history):
+  `services.units_for / default_unit / save_unit` (by name; a pack's factor is locked once a purchase line or an order
+  line used it: `_pack_used`) / `remove_unit` / `describe(item, qty)` ("2 علبة و50 قطعة", the biggest pack). Item card
+  section "وحدات الشراء" (`inventory:unit_save` / `unit_remove`, stock.move).
+- Purchase lines in packs: `LineIn(unit=<ItemUnit>)` → the line is **priced as typed, per pack** (`price_line(packs,
+  pack price)`, so it equals the supplier's paper), then stored with `quantity` = packs × factor (base units, what the
+  shelf and returns use) and `unit_price` = pack price / factor (4 dp, display only), plus `pack_unit / pack_factor /
+  pack_quantity / pack_price` as typed. The invoice form has a unit column (`partials/unit_picker_js.html` filters it
+  by item and picks the usual pack).
+- `purchasing.PurchaseOrder` (`PO-YYYY-00001`, `DocKind.ORDER` in `PurchaseSequence`, in `verify.check_numbering`) +
+  `PurchaseOrderLine` (item or a non-stock line with account / cost center, `unit` + copied `unit_name` / `factor`,
+  quantity and price per that unit). Logic in `purchasing/orders.py`: `create_order`, `receive` (builds `LineIn`s with
+  `order_line` and calls `services.create_invoice`: **receiving is an ordinary posted purchase invoice**; an order
+  moves no money and no stock), `cancel_order` (nothing received), `close_order` (the rest will not come),
+  `remaining` / `received_map` (counted from **posted** invoice lines, so cancelling a receiving invoice makes the goods
+  wait again), `check_and_refresh` (called by `create_invoice` / `cancel_invoice` inside their transaction: locks the
+  orders, refuses a line received beyond the order, sets open / partial / received; closed / cancelled stay),
+  `on_order`, `last_price`, `suggest_from_low_stock` (up to twice the reorder level less what is held and on order, in
+  whole usual packs), `order_totals`.
+- Screens (`purchasing/order_views.py`): tab "أوامر الشراء" (`purchasing:orders`, `order_new[?suggest=1|?item=]`,
+  `order`, `order_receive` (purchase.manage), `order_close` / `order_cancel`, `order_pdf` = `pdf/purchase_order.html`).
+  Low-stock notice on the store screen links to `order_new?suggest=1`. New permission **`purchase.order`** (owner,
+  accountant, storekeeper; implies purchase.view + stock.view; migration `purchasing/0005` adds it to existing
+  storekeeper / accountant roles, `test_roles.added_later` knows it).
+- Templates: amounts on screens and PDFs use `|money0` / `|money`, never `floatformat:"2g"` (the Arabic locale prints
+  "80,00"); unit prices use `floatformat:"-4u"`. Fixed in the patient invoice / receipt PDFs and the item card too.
+- Tests: `tests/test_phase36.py` (reuses `test_inventory`'s fixtures by assignment).
+- Not in this phase: issuing or counting in packs (always the base unit), supplier price lists, e-mailing the order.

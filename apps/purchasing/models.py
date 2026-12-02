@@ -103,6 +103,7 @@ class DocKind(models.TextChoices):
     INVOICE = "invoice", _("فاتورة مشتريات")
     RETURN = "return", _("مرتجع مشتريات")
     PAYMENT = "payment", _("سداد مورد")
+    ORDER = "order", _("أمر شراء")
 
 
 class PurchaseSequence(TenantScopedModel):
@@ -203,6 +204,15 @@ class PurchaseLine(TenantScopedModel):
     )
     expiry_date = models.DateField(null=True, blank=True)
     lot = models.CharField(max_length=40, blank=True)
+    # Bought in a pack ("علبة" of 100): what was typed, kept as typed. `quantity` is then pack_quantity x pack_factor
+    # in the item's own unit, and `unit_price` the pack price shared out (shown only; the line is priced on the packs).
+    pack_unit = models.CharField(max_length=20, blank=True)
+    pack_factor = models.DecimalField(max_digits=12, decimal_places=3, default=1)
+    pack_quantity = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    pack_price = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
+    order_line = models.ForeignKey(
+        "PurchaseOrderLine", null=True, blank=True, on_delete=models.PROTECT, related_name="received_lines"
+    )
     tax_code = models.ForeignKey(TaxCode, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     vat_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
     vat_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
@@ -355,3 +365,97 @@ class PaymentAllocation(TenantScopedModel):
             models.UniqueConstraint(fields=["payment", "invoice"], name="uniq_allocation_per_invoice"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="allocation_positive"),
         ]
+
+
+class OrderStatus(models.TextChoices):
+    OPEN = "open", _("مستني الاستلام")
+    PARTIAL = "partial", _("اتستلم جزء")
+    RECEIVED = "received", _("اتستلم كله")
+    CLOSED = "closed", _("اتقفل")
+    CANCELLED = "cancelled", _("ملغي")
+
+
+class PurchaseOrder(TenantScopedModel):
+    """What the clinic asked a supplier for. It moves no money and no stock: the goods arrive with the supplier's
+    invoice, entered from the order (`orders.receive`), which posts and fills the shelves as any purchase invoice.
+    An order that will not be completed is closed (what arrived stays), one entered by mistake is cancelled."""
+
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="orders")
+    fiscal_year = models.ForeignKey("ledger.FiscalYear", on_delete=models.PROTECT, related_name="+")
+    number = models.PositiveIntegerField()
+    date = models.DateField(_("التاريخ"))
+    expected_date = models.DateField(_("ميعاد التوريد"), null=True, blank=True)
+    warehouse = models.ForeignKey(
+        "inventory.Warehouse", null=True, blank=True, on_delete=models.PROTECT, related_name="+",
+        verbose_name=_("يدخل مخزن"),
+    )  # fmt: skip
+    status = models.CharField(max_length=10, choices=OrderStatus.choices, default=OrderStatus.OPEN)
+    notes = models.CharField(_("ملاحظات"), max_length=300, blank=True)
+    created_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+")
+    ended_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    ended_at = models.DateTimeField(null=True, blank=True)
+    end_reason = models.CharField(max_length=200, blank=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("أمر شراء")
+        verbose_name_plural = _("أوامر الشراء")
+        ordering = ["-date", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "fiscal_year", "number"], name="uniq_purchase_order_no"),
+        ]
+        indexes = [models.Index(fields=["organization", "status"])]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self) -> str:
+        return f"PO-{self.fiscal_year.start_date:%Y}-{self.number:05d}"
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in (OrderStatus.OPEN, OrderStatus.PARTIAL)
+
+
+class PurchaseOrderLine(TenantScopedModel):
+    """`quantity` and `unit_price` are in the line's unit (a pack, or the item's own unit when `unit_name` is blank);
+    `factor` turns them into the item's own unit. A line without an item is a non-stock purchase."""
+
+    order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT, related_name="lines")
+    position = models.PositiveSmallIntegerField(default=0)
+    item = models.ForeignKey("inventory.StockItem", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    description = models.CharField(max_length=200)
+    unit = models.ForeignKey("inventory.ItemUnit", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    unit_name = models.CharField(max_length=20, blank=True)
+    factor = models.DecimalField(max_digits=12, decimal_places=3, default=1)
+    quantity = models.DecimalField(max_digits=12, decimal_places=3, validators=[MinValueValidator(Decimal("0.001"))])
+    unit_price = models.DecimalField(max_digits=14, decimal_places=4, default=0, validators=[MinValueValidator(0)])
+    tax_code = models.ForeignKey(TaxCode, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    account = models.ForeignKey("ledger.Account", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    cost_center = models.ForeignKey(
+        "ledger.CostCenter", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("بند أمر شراء")
+        verbose_name_plural = _("بنود أوامر الشراء")
+        ordering = ["order_id", "position", "id"]
+        constraints = [models.CheckConstraint(condition=Q(quantity__gt=0) & Q(factor__gte=1), name="po_line_positive")]
+
+    def __str__(self):
+        return f"{self.description} x {self.quantity}"
+
+    @property
+    def base_quantity(self) -> Decimal:
+        return (self.quantity * self.factor).quantize(Decimal("0.001"))
+
+    @property
+    def value(self) -> Decimal:
+        """Quantity x price as typed, before tax. Display only."""
+        return (self.quantity * self.unit_price).quantize(Decimal("0.01"))

@@ -110,6 +110,7 @@ FINANCE = {
     "purchase.view",
     "supplier.manage",
     "purchase.manage",
+    "purchase.order",
     "supplier.pay",
     "cheque.manage",
     "tax.manage",
@@ -134,7 +135,7 @@ CASHIER = {
     "treasury.view",
     "treasury.operate",
 }
-STOREKEEPER = {"stock.view", "stock.move", "stock.count", "purchase.view"}
+STOREKEEPER = {"stock.view", "stock.move", "stock.count", "purchase.view", "purchase.order"}
 THEATRE_NURSE = {
     "theatre.view",
     "theatre.operate",
@@ -200,6 +201,7 @@ PERMISSION_GROUPS = [
         ("purchase.view", "يشوف المشتريات والموردين", "فواتير المشتريات، الموردين وكشوف حسابهم، السداد، الضرائب"),
         ("supplier.manage", "يضيف ويعدّل الموردين", "بيانات المورد، رقمه الضريبي، مهلة السداد، رصيده الافتتاحي"),
         ("purchase.manage", "يسجّل فواتير المشتريات", "فاتورة مشتريات، مرتجع، وإلغاء فاتورة"),
+        ("purchase.order", "أوامر الشراء", "يطلب من المورد ويقفل أو يلغي أمر. الاستلام محتاج تسجيل الفواتير"),
         ("supplier.pay", "يسدد للموردين", "سداد نقدي أو تحويل أو شيك، وخصم تحت حساب الضريبة"),
         ("cheque.manage", "الشيكات", "تسجيل شيك وارد أو صادر، صرفه وتحصيله وارتداده"),
         ("tax.manage", "أنواع الضرائب", "نسب الضرائب، هل ض.ق.م بتتخصم، وحد الخصم"),
@@ -281,6 +283,7 @@ IMPLIES = {
     "payer.manage": {"invoice.view"},
     "supplier.manage": {"purchase.view"},
     "purchase.manage": {"purchase.view"},
+    "purchase.order": {"purchase.view", "stock.view"},
     "supplier.pay": {"purchase.view", "treasury.view"},
     "tax.manage": {"purchase.view"},
     "cheque.manage": {"treasury.view"},

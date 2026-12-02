@@ -48,7 +48,8 @@ def test_reception_writes_the_reason_and_it_follows_a_reschedule(client, world):
                         by=world["reception"], start_at=timezone.now() + timedelta(days=1), overbook=True,
                         notify=False, reason="  كحة ورشح ")  # fmt: skip
     assert appt.reason == "كحة ورشح"
-    moved = booking.reschedule(appt, by=world["reception"], new_start_at=appt.start_at + timedelta(days=1))
+    # to the next real free slot: "a day later at the same hour" is outside the working hours when the clock is late
+    moved = booking.reschedule_to_suggestion(appt, by=world["reception"])
     assert moved.reason == "كحة ورشح" and moved.version == 1
     client.force_login(world["reception"])
     resp = client.post(reverse("scheduling:appointment_reason", args=[moved.pk]), HTTP_HX_PROMPT="متابعة نتيجة")

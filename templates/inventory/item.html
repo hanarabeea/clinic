@@ -17,12 +17,41 @@
     <thead><tr><th>{% translate "المخزن" %}</th><th class="text-end!">{% translate "الكمية" %}</th><th class="text-end!">{% translate "متوسط التكلفة" %}</th><th class="text-end!">{% translate "القيمة" %}</th></tr></thead>
     <tbody>
       {% for b in balances %}
-      <tr><td class="font-semibold">{{ b.warehouse.name }}</td><td class="num text-end" dir="ltr">{{ b.quantity|floatformat:"-3" }}</td><td class="num text-end" dir="ltr">{{ b.average_cost|floatformat:"2g" }}</td><td class="num text-end font-semibold" dir="ltr">{{ b.value|money0 }}</td></tr>
+      <tr><td class="font-semibold">{{ b.warehouse.name }}</td><td class="num text-end" dir="ltr">{{ b.quantity|floatformat:"-3" }}</td><td class="num text-end" dir="ltr">{{ b.average_cost|money0 }}</td><td class="num text-end font-semibold" dir="ltr">{{ b.value|money0 }}</td></tr>
       {% empty %}
       <tr><td colspan="4" class="py-8! text-center text-stone-600">{% translate "مفيش رصيد من الصنف ده." %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
+</div>
+
+{% if in_packs %}<p class="mb-4 text-sm text-stone-600">{% translate "الإجمالي بالعبوات:" %} <b class="text-ink">{{ in_packs }}</b></p>{% endif %}
+
+<h2 class="section-title">{% translate "وحدات الشراء" %}</h2>
+<div class="card mb-6 p-4">
+  <p class="mb-3 text-sm text-stone-600">{% blocktranslate with unit=item.unit %}المخزن بيعد الصنف دايمًا بالـ«{{ unit }}». الوحدة هنا للشراء بس: لو اشتريت علبة فيها 100، الكمية بتدخل 100 {{ unit }} والسعر بيتقسم عليهم.{% endblocktranslate %}</p>
+  {% if units %}
+  <ul class="mb-3 divide-y divide-stone-200 text-sm">
+    {% for u in units %}
+    <li class="flex items-center gap-3 py-2">
+      <span class="font-semibold">{{ u.name }}</span>
+      <span class="text-stone-600">= <span class="num" dir="ltr">{{ u.factor|floatformat:"-3" }}</span> {{ item.unit }}</span>
+      {% if u.is_default %}<span class="badge">{% translate "المعتادة في الشراء" %}</span>{% endif %}
+      <span class="ms-auto"></span>
+      {% if can.stock_move %}<form method="post" action="{% url 'inventory:unit_remove' item.pk u.pk %}">{% csrf_token %}<button class="btn-ghost text-xs">{% translate "وقّف" %}</button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="mb-3 text-sm text-stone-600">{% translate "الصنف ده بيتشترى بوحدته بس." %}</p>{% endif %}
+  {% if can.stock_move %}
+  <form method="post" action="{% url 'inventory:unit_save' item.pk %}" class="flex flex-wrap items-end gap-3">
+    {% csrf_token %}
+    <div class="form-field"><label for="u-name">{% translate "الوحدة" %}</label><input id="u-name" name="name" maxlength="20" class="input w-32" placeholder="{% translate 'علبة' %}" required></div>
+    <div class="form-field"><label for="u-factor">{% blocktranslate with unit=item.unit %}فيها كام {{ unit }}{% endblocktranslate %}</label><input id="u-factor" name="factor" inputmode="decimal" dir="ltr" class="input w-28 text-end" required></div>
+    <label class="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="is_default"> {% translate "المعتادة في الشراء" %}</label>
+    <button class="btn-secondary">{% icon "plus" "size-4" %}{% translate "حفظ الوحدة" %}</button>
+  </form>
+  {% endif %}
 </div>
 
 {% if batches %}

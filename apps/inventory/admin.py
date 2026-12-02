@@ -3,6 +3,7 @@ from simple_history.admin import SimpleHistoryAdmin
 
 from .models import (
     InventorySettings,
+    ItemUnit,
     StockBalance,
     StockBatch,
     StockCount,
@@ -22,6 +23,23 @@ class InventorySettingsAdmin(SimpleHistoryAdmin):
 @admin.register(Warehouse)
 class WarehouseAdmin(SimpleHistoryAdmin):
     list_display = ("name", "organization", "is_active")
+
+
+@admin.register(ItemUnit)
+class ItemUnitAdmin(SimpleHistoryAdmin):
+    """Packs are added and sized on the item card (`inventory.services.save_unit`, which refuses resizing a pack that
+    was bought in); here only switched on / off."""
+
+    list_display = ("item", "name", "factor", "is_default", "is_active", "organization")
+    list_filter = ("organization", "is_active")
+    search_fields = ("item__name", "name")
+    readonly_fields = ("organization", "item", "name", "factor")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(StockItem)

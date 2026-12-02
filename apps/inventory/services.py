@@ -34,6 +34,7 @@ from .models import (
     CountStatus,
     DocKind,
     InventorySettings,
+    ItemUnit,
     MoveKind,
     StockBalance,
     StockBatch,
@@ -516,3 +517,73 @@ def expiring(org, days=None, today=None) -> list:
         .select_related("item", "warehouse")
         .order_by("expiry_date", "id")
     )
+
+
+# --- packs: buy by the box, keep and issue by the piece -----------------------------------------------------------
+
+
+def units_for(item) -> list:
+    """The packs an item is bought in, smallest first (the item's own unit is not a row: factor 1)."""
+    return list(ItemUnit.objects.filter(item=item, is_active=True).order_by("factor", "id"))
+
+
+def default_unit(item):
+    return ItemUnit.objects.filter(item=item, is_active=True, is_default=True).first()
+
+
+@transaction.atomic
+def save_unit(item, *, name, factor, by, is_default=False) -> ItemUnit:
+    """Add a pack to an item, or change one (same name). A pack's size is fixed once something was bought in it:
+    a box of 10 that becomes a box of 12 is a new pack."""
+    name = " ".join((name or "").split())[:20]
+    if not name:
+        raise StockError(_("اكتب اسم الوحدة (علبة، كرتونة...)."))
+    if name == item.unit:
+        raise StockError(_("دي وحدة الصنف نفسها."))
+    factor = _qty(factor, _("عدد الوحدات"))
+    if factor <= 1:
+        raise StockError(_("الوحدة لازم يكون فيها أكتر من %(u)s واحدة.") % {"u": item.unit})
+    unit = ItemUnit.objects.select_for_update().filter(item=item, name=name).first()
+    if unit is not None and unit.factor != factor and _pack_used(unit):
+        raise StockError(_("اتشترى بالـ«%(n)s» قبل كده بالحجم ده: اعمل وحدة باسم تاني.") % {"n": name})
+    if is_default:
+        ItemUnit.objects.filter(item=item, is_default=True).exclude(name=name).update(is_default=False)
+    unit = unit or ItemUnit(organization=item.organization, item=item, name=name)
+    unit.factor, unit.is_default, unit.is_active = factor, bool(is_default), True
+    unit._history_user = by
+    unit.save()
+    return unit
+
+
+def _pack_used(unit) -> bool:
+    from apps.purchasing.models import PurchaseLine, PurchaseOrderLine
+
+    return (
+        PurchaseLine.objects.filter(item=unit.item, pack_unit=unit.name).exists()
+        or PurchaseOrderLine.objects.filter(unit=unit).exists()
+    )
+
+
+def remove_unit(unit, *, by) -> None:
+    """Switched off, never deleted (old purchases and orders name it)."""
+    unit.is_active, unit.is_default = False, False
+    unit._history_user = by
+    unit.save(update_fields=["is_active", "is_default", "updated_at"])
+
+
+def describe(item, quantity, units=None) -> str:
+    """A quantity of the item's own unit read in its largest pack: "2 علبة و 15 قطعة". Plain when it has no packs."""
+    quantity = Decimal(quantity or 0)
+    units = units_for(item) if units is None else units
+    plain = f"{_n(quantity)} {item.unit}"
+    big = units[-1] if units else None
+    if big is None or quantity < big.factor:
+        return plain
+    whole, rest = divmod(quantity, big.factor)
+    text = f"{_n(whole)} {big.name}"
+    return text + (f" و{_n(rest)} {item.unit}" if rest else "")
+
+
+def _n(value) -> str:
+    value = Decimal(value).normalize()
+    return f"{value:f}"

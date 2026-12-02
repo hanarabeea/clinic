@@ -1,0 +1,29 @@
+{% comment %}Rows with an item select (name=item) and a unit select (name=unit): the unit list shows only that item's
+packs, the first option reads as the item's own unit, and choosing an item picks its usual pack.{% endcomment %}
+<script>
+  (() => {
+    const sync = (row, picked) => {
+      const item = row.querySelector("select[name=item]");
+      const unit = row.querySelector("select[name=unit]");
+      if (!item || !unit) return;
+      const id = item.value;
+      const base = unit.querySelector("option[data-base]");
+      base.textContent = item.selectedOptions[0]?.dataset.unit || "{{ _('وحدة الصنف')|escapejs }}";
+      let keep = false, fallback = null;
+      unit.querySelectorAll("option[data-item]").forEach((o) => {
+        const mine = o.dataset.item === id;
+        o.hidden = !mine;
+        o.disabled = !mine;
+        if (mine && o.selected) keep = true;
+        if (mine && o.dataset.default === "1") fallback = o;
+      });
+      if (picked) { (fallback || base).selected = true; }
+      else if (!keep) { base.selected = true; }
+    };
+    window.syncUnits = (row) => sync(row, false);
+    document.querySelectorAll("#lines tbody tr").forEach((row) => sync(row, false));
+    document.querySelector("#lines tbody").addEventListener("change", (e) => {
+      if (e.target.name === "item") sync(e.target.closest("tr"), true);
+    });
+  })();
+</script>

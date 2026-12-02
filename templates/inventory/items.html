@@ -14,7 +14,8 @@ and lots about to expire. The value is the stores' own (weighted average), the s
 
 {% if low %}
 <p class="notice notice-warn mb-3">{% icon "warning" "size-5 shrink-0" %}<span>{% translate "وصلت حد إعادة الطلب:" %}
-  {% for i in low %}<a class="link" href="{% url 'inventory:item' i.pk %}">{{ i.name }}</a> <span class="num text-xs" dir="ltr">({{ i.held|floatformat:"-3" }})</span>{% if not forloop.last %}، {% endif %}{% endfor %}</span></p>
+  {% for i in low %}<a class="link" href="{% url 'inventory:item' i.pk %}">{{ i.name }}</a> <span class="num text-xs" dir="ltr">({{ i.held|floatformat:"-3" }})</span>{% if not forloop.last %}، {% endif %}{% endfor %}</span>
+  {% if can.purchase_order %}<a href="{% url 'purchasing:order_new' %}?suggest=1" class="btn-secondary ms-auto shrink-0 text-xs">{% icon "clipboard-text" "size-4" %}{% translate "اعمل أمر شراء" %}</a>{% endif %}</p>
 {% endif %}
 {% if expiring %}
 <p class="notice notice-danger mb-3">{% icon "warning-circle" "size-5 shrink-0" %}<span>{% translate "صلاحية قربت أو انتهت:" %}

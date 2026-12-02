@@ -135,6 +135,9 @@ class LineIn:
     warehouse: object = None
     expiry_date: object = None
     lot: str = ""
+    # Bought in a pack of the item (`inventory.ItemUnit`): quantity and unit_price are then per pack.
+    unit: object = None
+    order_line: object = None  # the purchase-order line this receives
 
 
 def price_line(quantity, unit_price, discount, rate, inclusive: bool) -> tuple[Decimal, Decimal]:
@@ -211,8 +214,17 @@ def create_invoice(
         if tax is not None and (tax.organization_id != org.pk or tax.kind != TaxKind.VAT or not tax.is_active):
             raise PurchaseError(_("اختار ضريبة قيمة مضافة شغالة في سطر «%(w)s».") % {"w": what})
         rate = tax.rate if tax else Decimal(0)
+        # Priced as typed (per pack when bought in packs), so the line comes to exactly what the supplier billed.
         net, vat = price_line(quantity, unit_price, discount, rate, prices_include_vat)
-        priced.append((what, raw, quantity, unit_price, discount, net, vat, tax, rate))
+        pack = None
+        if raw.unit is not None:
+            pack = _check_pack(org, raw, what)
+            pack = (pack.name, pack.factor, quantity, unit_price)
+            quantity = (quantity * pack[1]).quantize(Decimal("0.001"))
+            unit_price = (pack[3] / pack[1]).quantize(Decimal("0.0001"))
+        if raw.order_line is not None:
+            _check_order_line(org, supplier, raw, what)
+        priced.append((what, raw, quantity, unit_price, discount, net, vat, tax, rate, pack))
     subtotal = sum((p[5] for p in priced), ZERO)
     vat_total = sum((p[6] for p in priced), ZERO)
     if subtotal + vat_total <= 0:
@@ -235,8 +247,11 @@ def create_invoice(
             tax_code=tax, vat_rate=rate, vat_amount=vat, vat_recoverable=bool(tax and tax.recoverable and vat),
             total=net + vat, item=raw.item, warehouse=raw.warehouse if raw.item else None,
             expiry_date=raw.expiry_date if raw.item else None, lot=(raw.lot or "")[:40] if raw.item else "",
+            pack_unit=pack[0] if pack else "", pack_factor=pack[1] if pack else 1,
+            pack_quantity=pack[2] if pack else None, pack_price=pack[3] if pack else None,
+            order_line=raw.order_line,
         )
-        for i, (what, raw, quantity, unit_price, discount, net, vat, tax, rate) in enumerate(priced, start=1)
+        for i, (what, raw, quantity, unit_price, discount, net, vat, tax, rate, pack) in enumerate(priced, start=1)
     )  # fmt: skip
     try:
         for line in made:
@@ -246,7 +261,30 @@ def create_invoice(
         posting.post_invoice(invoice, by=by)
     except (ledger.LedgerError, stock.StockError) as e:
         raise PurchaseError(str(e)) from e
+    orders = {raw.order_line.order_id for raw in lines if raw.order_line is not None}
+    if orders:
+        from . import orders as po
+
+        po.check_and_refresh(orders)
     return invoice
+
+
+def _check_pack(org, raw, what):
+    unit = raw.unit
+    if raw.item is None or unit.organization_id != org.pk or unit.item_id != raw.item.pk:
+        raise PurchaseError(_("الوحدة اللي في سطر «%(w)s» مش من وحدات الصنف ده.") % {"w": what})
+    ordered_in_it = raw.order_line is not None and raw.order_line.unit_id == unit.pk
+    if not unit.is_active and not ordered_in_it:
+        raise PurchaseError(_("الوحدة «%(u)s» متوقفة.") % {"u": unit.name})
+    return unit
+
+
+def _check_order_line(org, supplier, raw, what):
+    ol = raw.order_line
+    if ol.organization_id != org.pk or ol.order.supplier_id != supplier.pk:
+        raise PurchaseError(_("سطر «%(w)s» مش من أمر شراء للمورد ده.") % {"w": what})
+    if ol.item_id != (raw.item.pk if raw.item is not None else None):
+        raise PurchaseError(_("سطر «%(w)s» مش نفس صنف أمر الشراء.") % {"w": what})
 
 
 def _attach_scan(invoice, f) -> None:
@@ -302,6 +340,11 @@ def cancel_invoice(invoice, *, by, reason) -> PurchaseInvoice:
     invoice.status = DocStatus.CANCELLED
     invoice.cancelled_by, invoice.cancelled_at, invoice.cancel_reason = by, timezone.now(), reason.strip()[:200]
     invoice.save(update_fields=["status", "cancelled_by", "cancelled_at", "cancel_reason", "updated_at"])
+    orders = set(invoice.lines.filter(order_line__isnull=False).values_list("order_line__order_id", flat=True))
+    if orders:  # what it received is waiting again
+        from . import orders as po
+
+        po.check_and_refresh(orders)
     return invoice
 
 

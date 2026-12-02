@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import has_perm, require_perm
 from apps.audit import services as audit
-from apps.inventory.models import StockItem, Warehouse
+from apps.inventory.models import ItemUnit, StockItem, Warehouse
 from apps.ledger import chart
 from apps.ledger import reports as ledger_reports
 from apps.ledger import services as ledger
@@ -94,8 +94,10 @@ def _typed_rows(post) -> list[dict]:
     columns = [post.getlist(n) for n in names]
     rows = [dict(zip(names, values, strict=True)) for values in zip(*columns, strict=False)]
     # the stock columns are on the form only when the clinic has stock items
-    for row, item, expiry in zip(rows, post.getlist("item"), post.getlist("expiry"), strict=False):
-        row["item"], row["expiry"] = item, expiry
+    for row, item, expiry, unit in zip(
+        rows, post.getlist("item"), post.getlist("expiry"), post.getlist("unit"), strict=False
+    ):
+        row["item"], row["expiry"], row["unit"] = item, expiry, unit
     return rows
 
 
@@ -117,17 +119,18 @@ def invoice_new(request):
     suppliers = Supplier.objects.for_org(org).filter(is_active=True)
     stock_items = list(StockItem.objects.for_org(org).filter(is_active=True))
     stores = list(Warehouse.objects.for_org(org).filter(is_active=True)) if stock_items else []
+    units = list(ItemUnit.objects.for_org(org).filter(is_active=True, item__in=stock_items)) if stock_items else []
     post, error = request.POST, ""
     if request.method == "POST":
         by_pk = lambda rows: {str(r.pk): r for r in rows}  # noqa: E731
         accounts_by, centers_by, taxes_by, items_by = by_pk(accounts), by_pk(centers), by_pk(taxes), by_pk(stock_items)
-        store = by_pk(stores).get(post.get("warehouse", ""))
+        store, units_by = by_pk(stores).get(post.get("warehouse", "")), by_pk(units)
         lines = [
             services.LineIn(
                 description=row["description"], account=accounts_by.get(row["account"]),
                 cost_center=centers_by.get(row["cost_center"]), quantity=row["quantity"] or "1",
                 unit_price=row["unit_price"], discount=row["discount"], tax_code=taxes_by.get(row["tax_code"]),
-                item=items_by.get(row.get("item", "")), warehouse=store,
+                item=items_by.get(row.get("item", "")), warehouse=store, unit=units_by.get(row.get("unit", "")),
                 expiry_date=_parse_date(row.get("expiry", ""), None),
             )
             for row in _typed_rows(post)
@@ -152,13 +155,13 @@ def invoice_new(request):
             return redirect("purchasing:invoice", pk=invoice.pk)
     rows = _typed_rows(post)
     blank = dict.fromkeys(
-        ("description", "account", "cost_center", "unit_price", "discount", "tax_code", "item", "expiry"), ""
+        ("description", "account", "cost_center", "unit_price", "discount", "tax_code", "item", "expiry", "unit"), ""
     )
     while len(rows) < 3:
         rows.append({**blank, "quantity": "1"})
     ctx = {
         "accounts": accounts, "centers": centers, "taxes": taxes, "suppliers": suppliers, "rows": rows,
-        "stock_items": stock_items, "stores": stores,
+        "stock_items": stock_items, "stores": stores, "units": units,
         "error": error, "post": post, "today": ledger.today(),
         "chosen": post.get("supplier") or request.GET.get("supplier", ""),
         "tab": "invoices",
@@ -169,7 +172,11 @@ def invoice_new(request):
 @require_perm("purchase.view")
 def invoice_detail(request, pk):
     invoice = _invoice(request, pk)
-    lines = list(invoice.lines.select_related("account", "cost_center", "tax_code", "warehouse"))
+    lines = list(
+        invoice.lines.select_related(
+            "account", "cost_center", "tax_code", "warehouse", "item", "order_line__order__fiscal_year"
+        )
+    )
     done = {}
     for ret in invoice.returns.prefetch_related("lines"):
         for r in ret.lines.all():

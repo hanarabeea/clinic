@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ order.label }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a href="{% url 'purchasing:orders' %}" class="btn-icon" aria-label="{% translate 'رجوع لأوامر الشراء' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1><span class="num" dir="ltr">{{ order.label }}</span> {% include "purchasing/partials/order_status.html" with s=order.status label=order.get_status_display %}</h1>
+    <p class="page-sub">{{ order.supplier.name }}، {{ order.date|day }}{% if order.expected_date %}، {% translate "التوريد" %} {{ order.expected_date|day }}{% endif %}{% if order.warehouse %}، {% translate "يدخل" %} {{ order.warehouse.name }}{% endif %}</p>
+  </div>
+  <span class="ms-auto"></span>
+  <a href="{% url 'purchasing:order_pdf' order.pk %}" target="_blank" class="btn-ghost">{% icon "printer" "size-4" %}{% translate "طباعة للمورد" %}</a>
+  {% if order.is_open and can.purchase_manage %}<a href="{% url 'purchasing:order_receive' order.pk %}" class="btn-primary">{% icon "truck" "size-4" %}{% translate "استلام بفاتورة" %}</a>{% endif %}
+</div>
+
+{% if order.end_reason %}<p class="notice notice-info mb-4">{% icon "info" "size-5 shrink-0" %}<span>{{ order.get_status_display }}{% if order.ended_by %} ({{ order.ended_by.get_full_name|default:order.ended_by.username }}){% endif %}: {{ order.end_reason }}</span></p>{% endif %}
+
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>{% translate "البند" %}</th>
+        <th class="text-end!">{% translate "المطلوب" %}</th>
+        <th class="text-end!">{% translate "السعر" %}</th>
+        <th class="text-end!">{% translate "وصل" %}</th>
+        <th class="text-end!">{% translate "فاضل" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rest %}
+      <tr>
+        <td><span class="font-semibold">{{ r.line.description }}</span>{% if r.line.item %} <a class="link text-xs" href="{% url 'inventory:item' r.line.item.pk %}">{% translate "كارت الصنف" %}</a>{% endif %}
+          {% if r.line.unit_name %}<p class="text-xs text-stone-600">{{ r.line.unit_name }} = <span class="num" dir="ltr">{{ r.line.factor|floatformat:"-3" }}</span> {{ r.line.item.unit }}</p>{% endif %}</td>
+        <td class="num text-end" dir="ltr">{{ r.line.quantity|floatformat:"-3" }} <span class="text-xs text-stone-600" dir="rtl">{{ r.unit_label }}</span></td>
+        <td class="num text-end" dir="ltr">{{ r.line.unit_price|money0 }}</td>
+        <td class="num text-end" dir="ltr">{{ r.received|floatformat:"-3" }}{% if r.line.item %} <span class="text-xs text-stone-600" dir="rtl">{{ r.line.item.unit }}</span>{% endif %}</td>
+        <td class="num text-end font-semibold {% if r.left and order.is_open %}text-amber-900{% endif %}" dir="ltr">{% if r.left %}{{ r.left_in_unit|floatformat:"-3" }} <span class="text-xs font-normal text-stone-600" dir="rtl">{{ r.unit_label }}</span>{% else %}-{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr class="border-t border-stone-300 bg-stone-50 font-bold">
+        <td class="px-3 py-2" colspan="4">{% translate "القيمة المتوقعة" %} <span class="text-xs font-normal text-stone-600">({% translate "منها ضريبة" %} <span class="num" dir="ltr">{{ totals.vat|money0 }}</span>)</span></td>
+        <td class="num px-3 py-2 text-end" dir="ltr">{{ totals.total|money0 }}</td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+{% if order.notes %}<p class="mb-6 text-sm text-stone-600">{% translate "ملاحظات:" %} {{ order.notes }}</p>{% endif %}
+
+<h2 class="section-title">{% translate "فواتير الاستلام" %}</h2>
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table">
+    <tbody>
+      {% for inv in invoices %}
+      <tr class="{% if inv.is_cancelled %}text-stone-500 line-through{% endif %}">
+        <td class="w-40"><a href="{% url 'purchasing:invoice' inv.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ inv.label }}</a></td>
+        <td class="num text-stone-600" dir="ltr">{{ inv.date|date:"d/m/Y" }}</td>
+        <td class="num text-stone-600" dir="ltr">{{ inv.supplier_ref }}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ inv.total|money0 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="py-8! text-center text-stone-600">{% translate "لسه ما وصلش حاجة على الأمر ده." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can.purchase_order and order.status != 'cancelled' %}
+<div class="grid gap-4 sm:grid-cols-2">
+  {% if order.is_open %}
+  <form method="post" action="{% url 'purchasing:order_close' order.pk %}" class="card space-y-2 p-4">
+    {% csrf_token %}
+    <h3 class="font-semibold">{% translate "اقفل الأمر" %}</h3>
+    <p class="text-xs text-stone-600">{% translate "الباقي مش هييجي: اللي وصل يفضل، ومفيش استلام تاني على الأمر." %}</p>
+    <input name="reason" class="input" maxlength="200" placeholder="{% translate 'السبب' %}" aria-label="{% translate 'سبب القفل' %}" required>
+    <button class="btn-secondary">{% translate "اقفل" %}</button>
+  </form>
+  {% endif %}
+  {% if can_cancel %}
+  <form method="post" action="{% url 'purchasing:order_cancel' order.pk %}" class="card space-y-2 p-4">
+    {% csrf_token %}
+    <h3 class="font-semibold">{% translate "إلغاء الأمر" %}</h3>
+    <p class="text-xs text-stone-600">{% translate "للأمر اللي اتعمل بالغلط، قبل ما يوصل منه حاجة." %}</p>
+    <input name="reason" class="input" maxlength="200" placeholder="{% translate 'السبب' %}" aria-label="{% translate 'سبب الإلغاء' %}" required>
+    <button class="btn-danger">{% translate "الغي" %}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

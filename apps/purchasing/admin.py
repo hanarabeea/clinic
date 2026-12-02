@@ -5,6 +5,8 @@ from .models import (
     PaymentAllocation,
     PurchaseInvoice,
     PurchaseLine,
+    PurchaseOrder,
+    PurchaseOrderLine,
     PurchaseReturn,
     PurchaseSettings,
     Supplier,
@@ -47,7 +49,10 @@ class _ReadOnly:
 class LineInline(_ReadOnly, admin.TabularInline):
     model = PurchaseLine
     extra = 0
-    fields = ("description", "account", "quantity", "unit_price", "discount", "net", "vat_amount", "total")
+    fields = (
+        "description", "account", "quantity", "unit_price", "pack_unit", "pack_quantity", "pack_price", "discount",
+        "net", "vat_amount", "total", "order_line",
+    )  # fmt: skip
     readonly_fields = fields
 
 
@@ -77,3 +82,20 @@ class SupplierPaymentAdmin(_ReadOnly, admin.ModelAdmin):
     list_filter = ("organization", "method", "status")
     date_hierarchy = "date"
     inlines = [AllocationInline]
+
+
+class OrderLineInline(_ReadOnly, admin.TabularInline):
+    model = PurchaseOrderLine
+    extra = 0
+    fields = ("description", "item", "unit_name", "factor", "quantity", "unit_price", "tax_code")
+    readonly_fields = fields
+
+
+@admin.register(PurchaseOrder)
+class PurchaseOrderAdmin(_ReadOnly, SimpleHistoryAdmin):
+    """Made and ended from the screens (`purchasing.orders`); looked at here."""
+
+    list_display = ("label", "organization", "date", "supplier", "status")
+    list_filter = ("organization", "status")
+    date_hierarchy = "date"
+    inlines = [OrderLineInline]

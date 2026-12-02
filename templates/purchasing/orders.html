@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "أوامر الشراء" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{% translate "المشتريات والموردين" %}</h1>
+  <span class="ms-auto"></span>
+  {% if can.purchase_order %}<a href="{% url 'purchasing:order_new' %}" class="btn-primary">{% icon "plus" "size-4" %}{% translate "أمر شراء" %}</a>{% endif %}
+</div>
+{% include "purchasing/partials/tabs.html" %}
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <nav class="segmented" aria-label="{% translate 'أوامر الشراء' %}">
+    <a href="?status=open" class="{% if show == 'open' %}is-active{% endif %}">{% translate "مستنية الاستلام" %}</a>
+    <a href="?status=all" class="{% if show != 'open' %}is-active{% endif %}">{% translate "الكل" %}</a>
+  </nav>
+  {% if can.purchase_order %}<a href="{% url 'purchasing:order_new' %}?suggest=1" class="btn-ghost">{% icon "clipboard-text" "size-4" %}{% translate "أمر من الأصناف الناقصة" %}</a>{% endif %}
+</div>
+<div class="card overflow-x-auto">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th class="w-40">{% translate "الرقم" %}</th>
+        <th class="w-28">{% translate "التاريخ" %}</th>
+        <th>{% translate "المورد" %}</th>
+        <th class="w-28">{% translate "ميعاد التوريد" %}</th>
+        <th class="w-32">{% translate "الحالة" %}</th>
+        <th class="text-end!">{% translate "القيمة المتوقعة" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr class="{% if r.status == 'cancelled' %}text-stone-500 line-through{% endif %}">
+        <td><a href="{% url 'purchasing:order' r.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ r.label }}</a></td>
+        <td class="num text-stone-600" dir="ltr">{{ r.date|date:"d/m/Y" }}</td>
+        <td>{{ r.supplier.name }}</td>
+        <td class="num text-stone-600" dir="ltr">{{ r.expected_date|date:"d/m/Y"|default:"-" }}</td>
+        <td>{% include "purchasing/partials/order_status.html" with s=r.status label=r.get_status_display %}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ r.totals.total|money0 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="py-10! text-center text-stone-600">{% if show == 'open' %}{% translate "مفيش أوامر شراء مستنية استلام." %}{% else %}{% translate "مفيش أوامر شراء لسه." %}{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

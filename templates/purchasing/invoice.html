@@ -34,10 +34,13 @@
       <tbody>
         {% for line in lines %}
         <tr>
-          <td>{{ line.description }}{% if line.returned_qty %} <span class="text-xs text-stone-600">{% translate "رجع منه" %} <span class="num" dir="ltr">{{ line.returned_qty|floatformat:"-3" }}</span></span>{% endif %}</td>
+          <td>{{ line.description }}
+            {% if line.pack_unit %}<span class="block text-xs text-stone-600"><span class="num" dir="ltr">{{ line.pack_quantity|floatformat:"-3" }}</span> {{ line.pack_unit }} × <span class="num" dir="ltr">{{ line.pack_price|floatformat:"-4u" }}</span> ({{ line.pack_unit }} = <span class="num" dir="ltr">{{ line.pack_factor|floatformat:"-3" }}</span> {{ line.item.unit }})</span>{% endif %}
+            {% if line.order_line %}<a class="link block text-xs" href="{% url 'purchasing:order' line.order_line.order_id %}"><span class="num" dir="ltr">{{ line.order_line.order.label }}</span></a>{% endif %}
+            {% if line.returned_qty %} <span class="text-xs text-stone-600">{% translate "رجع منه" %} <span class="num" dir="ltr">{{ line.returned_qty|floatformat:"-3" }}</span></span>{% endif %}</td>
           <td class="text-stone-600">{% if line.item_id %}{% if can.stock_view %}<a class="link" href="{% url 'inventory:item' line.item_id %}">{{ line.warehouse.name }}</a>{% else %}{{ line.warehouse.name }}{% endif %}{% else %}{{ line.account.name_ar }}{% endif %}{% if line.cost_center %} <span class="text-xs">({{ line.cost_center.name_ar }})</span>{% endif %}</td>
           <td class="num text-end" dir="ltr">{{ line.quantity|floatformat:"-3" }}</td>
-          <td class="num text-end" dir="ltr">{{ line.unit_price|floatformat:"-4g" }}</td>
+          <td class="num text-end" dir="ltr">{{ line.unit_price|floatformat:"-4u" }}</td>
           <td class="num text-end" dir="ltr">{{ line.vat_amount|money }}</td>
           <td class="num text-end font-semibold" dir="ltr">{{ line.total|money0 }}</td>
           {% if can_return and can.purchase_manage %}<td x-show="back" x-cloak>{% if line.left_qty > 0 %}<input name="qty_{{ line.pk }}" class="input py-1 text-end" dir="ltr" inputmode="decimal" placeholder="{{ line.left_qty|floatformat:'-3' }}" aria-label="{% translate 'الكمية الراجعة' %}">{% endif %}</td>{% endif %}

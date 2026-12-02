@@ -122,8 +122,12 @@ def item_detail(request, pk):
         .select_related("warehouse", "doc__fiscal_year", "purchase_line__invoice__fiscal_year", "created_by")
         .order_by("-id")[:200]
     )
+    units = services.units_for(item)
+    total = sum((b.quantity for b in item.balances.all()), Decimal(0))
     ctx = {
         "item": item,
+        "units": units,
+        "in_packs": services.describe(item, total, units) if units and total > 0 else "",
         "balances": item.balances.select_related("warehouse").filter(quantity__gt=0),
         "batches": item.batches.select_related("warehouse").filter(quantity__gt=0),
         "moves": moves,
@@ -131,6 +135,35 @@ def item_detail(request, pk):
         "tab": "items",
     }
     return render(request, "inventory/item.html", ctx)
+
+
+@require_POST
+@require_perm("stock.move")
+def unit_save(request, pk):
+    """Add a pack the item is bought in, or change one by its name (its size only while it was never bought in)."""
+    item = _item(request, pk)
+    try:
+        saved = services.save_unit(
+            item, name=request.POST.get("name", ""), factor=request.POST.get("factor", ""), by=request.user,
+            is_default=request.POST.get("is_default") == "on",
+        )  # fmt: skip
+    except services.StockError as e:
+        messages.error(request, str(e))
+    else:
+        audit.log("stock.unit", request=request, target=item, summary=str(saved))
+        messages.success(request, _("الوحدة %(u)s اتحفظت.") % {"u": saved})
+    return redirect("inventory:item", pk=item.pk)
+
+
+@require_POST
+@require_perm("stock.move")
+def unit_remove(request, pk, unit_pk):
+    item = _item(request, pk)
+    unit = get_object_or_404(item.units.filter(is_active=True), pk=unit_pk)
+    services.remove_unit(unit, by=request.user)
+    audit.log("stock.unit_removed", request=request, target=item, summary=str(unit))
+    messages.success(request, _("الوحدة %(u)s اتوقفت.") % {"u": unit.name})
+    return redirect("inventory:item", pk=item.pk)
 
 
 # --- documents ---------------------------------------------------------------------------------------------------

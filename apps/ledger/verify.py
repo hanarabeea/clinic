@@ -211,7 +211,7 @@ def _gaps(queryset, group_fields, label):
 def check_numbering(org):
     from apps.inventory.models import StockDoc
     from apps.invoicing.models import Invoice
-    from apps.purchasing.models import PurchaseInvoice, PurchaseReturn, SupplierPayment
+    from apps.purchasing.models import PurchaseInvoice, PurchaseOrder, PurchaseReturn, SupplierPayment
     from apps.treasury.models import Voucher
 
     posted = JournalEntry.objects.filter(organization=org, status=EntryStatus.POSTED)
@@ -221,6 +221,7 @@ def check_numbering(org):
     yield from _gaps(PurchaseInvoice.objects.filter(organization=org), ["fiscal_year_id"], "فواتير المشتريات")
     yield from _gaps(PurchaseReturn.objects.filter(organization=org), ["fiscal_year_id"], "مرتجعات المشتريات")
     yield from _gaps(SupplierPayment.objects.filter(organization=org), ["fiscal_year_id"], "مدفوعات الموردين")
+    yield from _gaps(PurchaseOrder.objects.filter(organization=org), ["fiscal_year_id"], "أوامر الشراء")
     yield from _gaps(StockDoc.objects.filter(organization=org), ["fiscal_year_id", "kind"], "مستندات المخزن")
     late = posted.filter(
         period__status=PeriodStatus.CLOSED, period__closed_at__isnull=False, posted_at__gt=F("period__closed_at")

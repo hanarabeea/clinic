@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import order_views, views
 
 app_name = "purchasing"
 
@@ -11,6 +11,13 @@ urlpatterns = [
     path("purchases/<int:pk>/scan/", views.invoice_scan, name="invoice_scan"),
     path("purchases/<int:pk>/cancel/", views.invoice_cancel, name="invoice_cancel"),
     path("purchases/<int:pk>/return/", views.return_new, name="return_new"),
+    path("purchases/orders/", order_views.order_list, name="orders"),
+    path("purchases/orders/new/", order_views.order_new, name="order_new"),
+    path("purchases/orders/<int:pk>/", order_views.order_detail, name="order"),
+    path("purchases/orders/<int:pk>/receive/", order_views.order_receive, name="order_receive"),
+    path("purchases/orders/<int:pk>/close/", order_views.order_close, name="order_close"),
+    path("purchases/orders/<int:pk>/cancel/", order_views.order_cancel, name="order_cancel"),
+    path("purchases/orders/<int:pk>/pdf/", order_views.order_pdf, name="order_pdf"),
     path("purchases/suppliers/", views.suppliers, name="suppliers"),
     path("purchases/suppliers/new/", views.supplier_edit, name="supplier_new"),
     path("purchases/suppliers/aging/", views.aging, name="aging"),

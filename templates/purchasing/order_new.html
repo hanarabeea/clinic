@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "أمر شراء" %}{% endblock %}
+{% block content %}
+{% comment %}What the clinic asks a supplier for. Nothing is posted and nothing enters the store here: the goods arrive
+with the supplier's invoice, received from the order's page. A stock item is ordered in one of its packs (or its own
+unit); a line without an item is a non-stock purchase on an account.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'purchasing:orders' %}" class="btn-icon" aria-label="{% translate 'رجوع لأوامر الشراء' %}">{% icon "arrow-right" %}</a>
+  <h1>{% translate "أمر شراء" %}</h1>
+</div>
+{% if error %}<p class="notice notice-danger mb-4 font-semibold" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}{{ error }}</p>{% endif %}
+{% if not suppliers %}<p class="notice notice-info mb-4">{% icon "info" "size-5 shrink-0" %}<span>{% translate "مفيش موردين لسه." %} {% if can.supplier_manage %}<a class="link" href="{% url 'purchasing:supplier_new' %}">{% translate "ضيف مورد الأول" %}</a>{% endif %}</span></p>{% endif %}
+
+<form method="post" class="space-y-4" novalidate>
+  {% csrf_token %}
+  <div class="card grid gap-4 p-4 sm:grid-cols-4 sm:p-5">
+    <div class="form-field sm:col-span-2">
+      <label for="o-supplier">{% translate "المورد" %}</label>
+      <select id="o-supplier" name="supplier" class="input" required>
+        <option value="">{% translate "اختار المورد" %}</option>
+        {% for s in suppliers %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == chosen %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field"><label for="o-date">{% translate "تاريخ الأمر" %}</label><input id="o-date" type="date" name="date" class="input" value="{% if post.date %}{{ post.date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" required></div>
+    <div class="form-field"><label for="o-expected">{% translate "ميعاد التوريد" %}</label><input id="o-expected" type="date" name="expected_date" class="input" value="{{ post.expected_date }}"></div>
+  </div>
+
+  <div class="card overflow-x-auto">
+    <table class="data-table min-w-5xl" id="lines">
+      <thead>
+        <tr>
+          {% if stock_items %}<th class="w-52 min-w-44">{% translate "صنف مخزن" %}</th><th class="w-36 min-w-32">{% translate "الوحدة" %}</th>{% endif %}
+          <th class="min-w-40">{% translate "البيان" %}</th>
+          <th class="w-52">{% translate "الحساب" %}</th>
+          <th class="w-32">{% translate "مركز التكلفة" %}</th>
+          <th class="w-20 text-end!">{% translate "الكمية" %}</th>
+          <th class="w-28 text-end!">{% translate "السعر" %}</th>
+          <th class="w-32">{% translate "الضريبة" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% if stock_items %}
+          <td>
+            <select name="item" class="input py-1.5" aria-label="{% translate 'صنف مخزن' %}">
+              <option value="">{% translate "مش صنف مخزن" %}</option>
+              {% for i in stock_items %}<option value="{{ i.pk }}" data-unit="{{ i.unit }}" {% if i.pk|stringformat:"s" == row.item %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+            </select>
+            {% if row.note %}<p class="mt-1 text-xs text-stone-600">{{ row.note }}</p>{% endif %}
+          </td>
+          <td>
+            <select name="unit" class="input py-1.5" aria-label="{% translate 'الوحدة' %}">
+              <option value="" data-base="1">{% translate "وحدة الصنف" %}</option>
+              {% for u in units %}<option value="{{ u.pk }}" data-item="{{ u.item_id }}" data-default="{{ u.is_default|yesno:"1,0" }}" {% if u.pk|stringformat:"s" == row.unit %}selected{% endif %}>{{ u.name }} ({{ u.factor|floatformat:"-3" }})</option>{% endfor %}
+            </select>
+          </td>
+          {% endif %}
+          <td><input type="text" name="description" value="{{ row.description }}" maxlength="200" class="input py-1.5" aria-label="{% translate 'البيان' %}"></td>
+          <td>
+            <select name="account" class="input py-1.5" aria-label="{% translate 'الحساب' %}">
+              <option value="">{% translate "اختار الحساب" %}</option>
+              {% for a in accounts %}<option value="{{ a.pk }}" {% if a.pk|stringformat:"s" == row.account %}selected{% endif %}>{{ a.code }} {{ a.name_ar }}</option>{% endfor %}
+            </select>
+          </td>
+          <td>
+            <select name="cost_center" class="input py-1.5" aria-label="{% translate 'مركز التكلفة' %}">
+              <option value="">-</option>
+              {% for c in centers %}<option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == row.cost_center %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+            </select>
+          </td>
+          <td><input type="text" name="quantity" value="{{ row.quantity }}" inputmode="decimal" dir="ltr" class="input py-1.5 text-end" aria-label="{% translate 'الكمية' %}"></td>
+          <td><input type="text" name="unit_price" value="{{ row.unit_price }}" inputmode="decimal" dir="ltr" class="input py-1.5 text-end" aria-label="{% translate 'السعر' %}"></td>
+          <td>
+            <select name="tax_code" class="input py-1.5" aria-label="{% translate 'الضريبة' %}">
+              <option value="">{% translate "من غير" %}</option>
+              {% for t in taxes %}<option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == row.tax_code %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+            </select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-stone-600">{% translate "الكمية والسعر بالوحدة اللي في السطر (العلبة مثلًا). سطر صنف المخزن مش محتاج حساب ولا مركز تكلفة." %}</p>
+  {% if stock_items %}
+  <div class="form-field max-w-xs"><label for="o-store">{% translate "الأصناف تدخل" %}</label>
+    <select id="o-store" name="warehouse" class="input">{% for s in stores %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == post.warehouse %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  {% endif %}
+  <div class="form-field"><label for="o-notes">{% translate "ملاحظات للمورد" %}</label><input id="o-notes" name="notes" class="input" maxlength="300" value="{{ post.notes }}"></div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" class="btn-secondary" id="add-line">{% icon "plus" "size-4" %}{% translate "سطر كمان" %}</button>
+    <span class="ms-auto"></span>
+    <a href="{% url 'purchasing:orders' %}" class="btn-ghost">{% translate "إلغاء" %}</a>
+    <button type="submit" class="btn-primary min-h-10 px-6">{% translate "حفظ الأمر" %}</button>
+  </div>
+</form>
+{% include "purchasing/partials/unit_picker_js.html" %}
+<script>
+  (() => {
+    const body = document.querySelector("#lines tbody");
+    document.getElementById("add-line").addEventListener("click", () => {
+      const row = body.querySelector("tr:last-child").cloneNode(true);
+      row.querySelectorAll("input").forEach((el) => { el.value = el.name === "quantity" ? "1" : ""; });
+      row.querySelectorAll("select").forEach((el) => { el.selectedIndex = 0; });
+      row.querySelectorAll("p").forEach((el) => el.remove());
+      body.appendChild(row);
+      window.syncUnits?.(row);
+      row.querySelector("select, input").focus();
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,1 @@
+{% comment %}One squared tag per order status.{% endcomment %}<span class="badge {% if s == 'open' %}bg-brand-soft text-brand{% elif s == 'partial' %}bg-amber-50 text-amber-900{% elif s == 'received' %}bg-green-50 text-green-800{% else %}bg-stone-100 text-stone-600{% endif %}">{{ label }}</span>

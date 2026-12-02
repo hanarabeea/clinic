@@ -78,6 +78,36 @@ class StockItem(TenantScopedModel):
         return self.name
 
 
+class ItemUnit(TenantScopedModel):
+    """A pack the item is bought in: "علبة" = 100 of the item's own unit. Stock is always kept, issued and counted in
+    the item's own (smallest) unit, `StockItem.unit`; a pack only converts what is typed on a purchase."""
+
+    item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="units")
+    name = models.CharField(_("الوحدة"), max_length=20)
+    factor = models.DecimalField(
+        _("فيها كام"), validators=[MinValueValidator(Decimal("1.001"))], max_digits=12, decimal_places=3,
+        help_text=_("عدد الوحدات الصغيرة في الوحدة دي"),
+    )  # fmt: skip
+    is_default = models.BooleanField(_("الوحدة المعتادة في الشراء"), default=False)
+    is_active = models.BooleanField(_("مفعّلة"), default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("وحدة شراء")
+        verbose_name_plural = _("وحدات الشراء")
+        ordering = ["factor", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["item", "name"], name="uniq_item_unit_name"),
+            models.UniqueConstraint(
+                fields=["item"], condition=Q(is_default=True, is_active=True), name="one_default_unit_per_item"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.factor:g} {self.item.unit})"
+
+
 class StockBalance(TenantScopedModel):
     """What one store holds of one item: how many, and what they cost in total. Never below zero (CHECK)."""
 

@@ -1,4 +1,4 @@
-<!doctype html>
+{% load money %}<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -30,7 +30,7 @@ td.k { color: #555; width: 32mm; }
   <tr><td class="k">رقم الإيصال</td><td><b class="ltr">{{ payment.pk }}</b></td></tr>
   <tr><td class="k">التاريخ</td><td><span class="ltr">{{ payment.received_at|date:"d/m/Y H:i" }}</span></td></tr>
   <tr><td class="k">{% if payment.is_refund %}رُدّ إلى{% else %}استلمنا من{% endif %}</td><td><b>{{ payment.patient.full_name }}</b> <span class="ltr">#{{ payment.patient.file_number }}</span></td></tr>
-  <tr><td class="k">مبلغ وقدره</td><td><span class="amount ltr">{{ payment.amount|floatformat:"2g" }}</span> جنيه ({{ payment.get_method_display }})</td></tr>
+  <tr><td class="k">مبلغ وقدره</td><td><span class="amount ltr">{{ payment.amount|money0 }}</span> جنيه ({{ payment.get_method_display }})</td></tr>
   <tr><td class="k">وذلك عن</td><td>{% if payment.kind == "deposit" %}مقدم تحت الحساب{% elif payment.appointment %}{{ payment.appointment.visit_type.name_ar }} <span class="ltr">{{ payment.appointment.date|date:"d/m/Y" }}</span>{% else %}سداد من الحساب{% endif %}{% if payment.note %}، {{ payment.note }}{% endif %}</td></tr>
 </table>
 <div class="sign"><span>المستلم: {{ payment.received_by.full_name|default:"............................" }}</span><span>التوقيع: ............................</span></div>

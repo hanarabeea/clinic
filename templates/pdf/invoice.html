@@ -1,4 +1,4 @@
-<!doctype html>
+{% load money %}<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -47,27 +47,27 @@ footer { margin-top: 12mm; color: #555; font-size: 9pt; }
     <tr>
       <td>{{ line.description }}</td>
       <td class="n"><span class="ltr">{{ line.quantity }}</span></td>
-      <td class="n"><span class="ltr">{{ line.unit_price|floatformat:"2g" }}</span></td>
-      <td class="n"><span class="ltr">{% if line.discount %}{{ line.discount|floatformat:"2g" }}{% endif %}</span></td>
-      <td class="n"><span class="ltr">{{ line.net|floatformat:"2g" }}</span></td>
+      <td class="n"><span class="ltr">{{ line.unit_price|money0 }}</span></td>
+      <td class="n"><span class="ltr">{% if line.discount %}{{ line.discount|money0 }}{% endif %}</span></td>
+      <td class="n"><span class="ltr">{{ line.net|money0 }}</span></td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
 <table class="totals">
   {% if invoice.discount %}
-  <tr><td>قبل الخصم</td><td class="n"><span class="ltr">{{ invoice.gross|floatformat:"2g" }}</span></td></tr>
-  <tr><td>الخصم</td><td class="n"><span class="ltr">{{ invoice.discount|floatformat:"2g" }}</span></td></tr>
+  <tr><td>قبل الخصم</td><td class="n"><span class="ltr">{{ invoice.gross|money0 }}</span></td></tr>
+  <tr><td>الخصم</td><td class="n"><span class="ltr">{{ invoice.discount|money0 }}</span></td></tr>
   {% endif %}
-  <tr class="big"><td>الإجمالي (جنيه)</td><td class="n"><span class="ltr">{{ invoice.total|floatformat:"2g" }}</span></td></tr>
+  <tr class="big"><td>الإجمالي (جنيه)</td><td class="n"><span class="ltr">{{ invoice.total|money0 }}</span></td></tr>
   {% if invoice.payer %}
-  <tr><td>على {{ invoice.payer.name }}</td><td class="n"><span class="ltr">{{ invoice.payer_share|floatformat:"2g" }}</span></td></tr>
-  <tr><td>على المريضة</td><td class="n"><span class="ltr">{{ invoice.patient_share|floatformat:"2g" }}</span></td></tr>
+  <tr><td>على {{ invoice.payer.name }}</td><td class="n"><span class="ltr">{{ invoice.payer_share|money0 }}</span></td></tr>
+  <tr><td>على المريضة</td><td class="n"><span class="ltr">{{ invoice.patient_share|money0 }}</span></td></tr>
   {% endif %}
   {% if state %}
-  {% if invoice.deposit_applied %}<tr><td>مخصوم من المقدم</td><td class="n"><span class="ltr">{{ invoice.deposit_applied|floatformat:"2g" }}</span></td></tr>{% endif %}
-  <tr><td>المدفوع</td><td class="n"><span class="ltr">{{ state.paid|floatformat:"2g" }}</span></td></tr>
-  <tr class="big"><td>الباقي</td><td class="n"><span class="ltr">{{ state.remaining|floatformat:"2g" }}</span></td></tr>
+  {% if invoice.deposit_applied %}<tr><td>مخصوم من المقدم</td><td class="n"><span class="ltr">{{ invoice.deposit_applied|money0 }}</span></td></tr>{% endif %}
+  <tr><td>المدفوع</td><td class="n"><span class="ltr">{{ state.paid|money0 }}</span></td></tr>
+  <tr class="big"><td>الباقي</td><td class="n"><span class="ltr">{{ state.remaining|money0 }}</span></td></tr>
   {% endif %}
 </table>
 <footer>{% if inv_settings.invoice_footer %}{{ inv_settings.invoice_footer }}{% endif %}</footer>

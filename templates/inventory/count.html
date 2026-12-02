@@ -46,7 +46,7 @@
         <td class="num text-end" dir="ltr">{{ line.expected|floatformat:"-3" }}</td>
         <td class="num text-end" dir="ltr">{{ line.counted|floatformat:"-3" }}</td>
         <td class="num text-end font-semibold {% if line.difference < 0 %}text-red-700{% endif %}" dir="ltr">{% if line.difference %}{{ line.difference|floatformat:"-3" }}{% endif %}</td>
-        <td class="num text-end" dir="ltr">{% if line.diff_value %}{{ line.diff_value|floatformat:"2g" }}{% endif %}</td>
+        <td class="num text-end" dir="ltr">{% if line.diff_value %}{{ line.diff_value|money0 }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
