@@ -1271,7 +1271,8 @@ gotchas and conventions introduced in that phase.
   time from `context["template_body"]`, quiet hours applied), at most 300 at once; patients without consent are shown
   but can't be ticked. `RecallCampaign` + `RecallRecipient` keep who got what.
 - `MERGE_MOVES` gained `online.PatientLink`, `online.BotSession`, `recalls.RecallRecipient`.
-- Tests: `tests/test_phase26.py`. Not built: online payment (4.5), the official WhatsApp Cloud API (4.6).
+- Tests: `tests/test_phase26.py`. Not built: online payment (4.5). The official WhatsApp Cloud API (4.6) is dropped:
+  the owner chose to keep the existing `whatsapp-gateway/` (whatsapp-web.js) for every message (2026-12-02).
 
 ## Pre-visit summary, waiting times, owner digest notes (Phase 27, 2026-12-01)
 - Plan 15 §2.7 (rule-based only, no AI), §5.5, §5.6: the three items of the plan's "later" list that need no outside

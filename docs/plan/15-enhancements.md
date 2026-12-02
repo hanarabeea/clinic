@@ -72,7 +72,7 @@ results so the doctor sees it before adding.
 | 4.3 | **Patient link** (no app): a signed link in WhatsApp to see her upcoming bookings, prescriptions, results, invoices, and cancel / reschedule within the rules. | None. | M |
 | 4.4 | **Recall campaigns**: overdue follow-ups, annual Pap, 6-week postpartum, contraception due, "you haven't visited in a year"; preview the list, then send through the outbox (rate-limited, consent-checked). | `followup_due`, `milestone_due`, `postpartum` exist individually. | M |
 | 4.5 | **Online payment** for deposits / no-show-risk bookings (InstaPay link, Paymob / Fawry). | Cash / card recorded by hand. | M |
-| 4.6 | **Official WhatsApp Cloud API** provider (approved templates), SMS fallback. whatsapp-web.js risks the number being banned as volume grows. | 10-future-features P2. | M |
+| 4.6 | **Official WhatsApp Cloud API** provider (approved templates), SMS fallback. whatsapp-web.js risks the number being banned as volume grows. | 10-future-features P2. **Dropped (owner, 2026-12-02): keep the existing gateway.** | M |
 
 ## 5. Owner, security, compliance
 
