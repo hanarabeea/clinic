@@ -16,6 +16,7 @@
   {% endif %}
   <div class="ms-auto flex flex-wrap gap-2">
     {% if can.appointment_book %}<a href="{% url 'reception:today' %}?book={{ patient.pk }}" class="btn-secondary">{% icon "calendar-plus" "size-4" %}{% translate "حجز" %}</a>{% endif %}
+    {% if can.patient_edit_basic %}<a href="{% url 'patients:intake' patient.pk %}" class="btn-secondary">{% icon "clipboard-text" "size-4" %}{% translate "استبيان قبل الكشف" %}{% if intake_left %} <span class="badge bg-amber-50 text-amber-900">{{ intake_left }}</span>{% endif %}</a>{% endif %}
     {% if can.appointment_book and link_enabled %}
     <form method="post" action="{% url 'online:send_link' patient.pk %}" class="contents">{% csrf_token %}
       <button class="btn-secondary" {% if not patient.messaging_consent %}disabled title="{% translate 'المريض مش موافق على الرسايل' %}"{% endif %}>{% icon "whatsapp-logo" "size-4" %}{% translate "ابعت لينك المريض" %}</button>

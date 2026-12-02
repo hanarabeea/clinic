@@ -322,6 +322,7 @@ def walk_in(request):
                 visit_type=visit_type,
                 by=request.user,
                 overbook=overbook,
+                reason=request.POST.get("reason", ""),
             )
         except booking.BookingError as e:
             if request.htmx:  # from the booking panel: say why, keep the panel open

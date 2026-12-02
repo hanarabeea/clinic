@@ -107,6 +107,9 @@ Every step swaps this panel in #modal; a booking empties #modal and the board re
         {% if can.appointment_overbook %}<input type="hidden" name="overbook" value="1">{% endif %}
       {% endif %}
       {% if not patient.messaging_consent %}<p class="text-xs text-stone-500">{% translate "المريض مش موافق على الرسايل، مفيش تأكيد أو تذكير هيتبعت." %}</p>{% endif %}
+      <label class="form-field"><span>{% translate "سبب الزيارة (اختياري)" %}</span>
+        <input id="booking-reason" name="reason" class="input" maxlength="150" dir="auto" list="visit-reasons" placeholder="{% translate 'مثلًا: متابعة حمل، كحة، نتيجة تحاليل' %}"></label>
+      <datalist id="visit-reasons">{% for r in common_reasons %}<option value="{{ r }}">{% endfor %}</datalist>
       <div class="flex flex-wrap items-center gap-2 pt-1">
         <button class="btn-primary min-h-10 px-7" {% if slots_mode and not slots %}disabled{% elif not slots_mode and not periods %}disabled{% endif %}>{% translate "احجز" %}</button>
         <button type="button" class="btn-ghost" onclick="document.getElementById('modal').innerHTML = ''">{% translate "إلغاء" %}</button>
@@ -116,7 +119,7 @@ Every step swaps this panel in #modal; a booking empties #modal and the board re
       </div>
     </form>
     {% if is_today and can.reception_operate %}
-    <form hx-post="{% url 'reception:walk_in' %}" hx-target="#modal" class="mt-3 border-t border-stone-100 pt-3 text-sm">
+    <form hx-post="{% url 'reception:walk_in' %}" hx-target="#modal" hx-include="#booking-reason" class="mt-3 border-t border-stone-100 pt-3 text-sm">
       {% csrf_token %}
       <input type="hidden" name="patient" value="{{ patient.pk }}"><input type="hidden" name="visit_type" value="{{ visit_type.pk }}">
       {% if can.appointment_overbook %}<input type="hidden" name="overbook" value="1">{% endif %}

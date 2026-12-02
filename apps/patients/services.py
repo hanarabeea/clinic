@@ -119,6 +119,10 @@ def merge_patients(primary: Patient, duplicate: Patient, *, by=None) -> Patient:
 
     if not Newborn.objects.filter(patient=primary).exists():
         Newborn.objects.filter(patient=duplicate).update(patient=primary)
+    from apps.clinical.models import IntakeAnswer
+
+    answered = IntakeAnswer.objects.filter(patient=primary).values("question_id")
+    IntakeAnswer.objects.filter(patient=duplicate).exclude(question_id__in=answered).update(patient=primary)
     # every row moves, the hidden ones too (they are part of the record)
     Allergy.all_objects.filter(patient=duplicate).update(patient=primary)
     ChronicCondition.all_objects.filter(patient=duplicate).update(patient=primary)

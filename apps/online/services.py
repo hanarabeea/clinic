@@ -131,15 +131,15 @@ def find_choice(vt, key: str, *, ns=None) -> Choice:
     return found
 
 
-def book_choice(patient, vt, choice: Choice, *, source=BookingSource.ONLINE):
+def book_choice(patient, vt, choice: Choice, *, source=BookingSource.ONLINE, reason=""):
     try:
         if choice.is_queue:
             return booking.book(
                 patient=patient, doctor=vt.doctor, visit_type=vt, by=None, day=choice.day,
-                period_key=choice.period_key, source=source,
+                period_key=choice.period_key, source=source, reason=reason,
             )  # fmt: skip
         return booking.book(patient=patient, doctor=vt.doctor, visit_type=vt, by=None, start_at=choice.start_at,
-                            source=source)  # fmt: skip
+                            source=source, reason=reason)  # fmt: skip
     except booking.BookingError as e:
         raise OnlineError(_("الميعاد ده اتحجز في نفس اللحظة، اختار ميعاد تاني.")) from e
 
@@ -254,7 +254,7 @@ def _book_with_code(org, code_id):
     choice = find_choice(vt, p.get("choice", ""))
     patient = patient_for(org, phone=bc.phone, name=p.get("name", ""), gender=p.get("gender", ""),
                           consent=bool(p.get("consent")))  # fmt: skip
-    appt = book_choice(patient, vt, choice)
+    appt = book_choice(patient, vt, choice, reason=p.get("reason", ""))
     bc.used_at, bc.appointment = timezone.now(), appt
     bc.save(update_fields=["used_at", "appointment", "updated_at"])
     return appt

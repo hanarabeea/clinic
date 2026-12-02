@@ -64,3 +64,32 @@ Only recorded values are shown; a missing value simply leaves its item out.{% en
   </div>
 </section>
 {% endif %}
+{% if compared %}
+{# the visit comparison (docs/plan/16 phase 31): previous value and its date next to today's; "not recorded" is never a change #}
+<details class="group ws-panel mb-4 py-2 text-sm" id="visit-comparison">
+  <summary class="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-stone-700 [&::-webkit-details-marker]:hidden">
+    {% icon "columns" "size-4 text-stone-500" %}{% translate "مقارنة بالزيارة اللي فاتت" %}
+    {% with n=compared|length %}<span class="font-normal text-stone-500">({{ n }})</span>{% endwith %}
+    {% icon "caret-down" "size-3.5 transition-transform group-open:rotate-180" %}
+  </summary>
+  <table class="mt-2 w-full text-xs">
+    <thead class="text-stone-500"><tr>
+      <th class="py-1 text-start font-semibold">{% translate "القياس" %}</th>
+      <th class="py-1 text-start font-semibold">{% translate "قبل" %}</th>
+      <th class="py-1 text-start font-semibold">{% translate "النهارده" %}</th>
+      <th class="py-1"></th>
+    </tr></thead>
+    <tbody class="divide-y divide-stone-100">
+      {% for c in compared %}
+      <tr>
+        <td class="py-1 font-semibold">{{ c.label }}</td>
+        <td class="py-1" dir="ltr">{% if c.before %}<span class="num">{{ c.before }}</span> <span class="text-stone-400">{{ c.unit }}</span> <span class="text-stone-400">({{ c.before_on|day:"short" }})</span>{% else %}<span class="text-stone-400">{% translate "مش متسجل" %}</span>{% endif %}</td>
+        <td class="py-1" dir="ltr">{% if c.now %}<span class="num {% if c.state == 'changed' %}font-bold{% endif %}">{{ c.now }}</span> <span class="text-stone-400">{{ c.unit }}</span>{% else %}<span class="text-stone-400">{% translate "لسه" %}</span>{% endif %}</td>
+        <td class="py-1 text-end">{% if c.state == "changed" %}<span class="badge bg-sky-50 text-sky-900">{% translate "اتغير" %}</span>{% elif c.state == "same" %}<span class="text-stone-400">{% translate "زي ما هو" %}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if prev %}<button type="button" class="link mt-1 text-xs" onclick="openDrawer('{% url 'clinical:visit_compare' visit.pk prev.pk %}', '{% translate 'الزيارة اللي فاتت' %}')">{% translate "الزيارة اللي فاتت كاملة" %}</button>{% endif %}
+</details>
+{% endif %}

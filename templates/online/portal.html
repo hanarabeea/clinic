@@ -36,6 +36,24 @@ PDF, invoices, and results when the clinic chose to show them. Nothing here show
   {% if ns.booking_enabled %}<p class="border-t border-stone-100 px-4 py-3"><a class="link text-sm font-semibold" href="{% url 'online:book' org.slug %}">{% translate "احجز ميعاد جديد" %}</a></p>{% endif %}
 </section>
 
+{% if intake_rows %}
+<form method="post" action="{% url 'online:portal_intake' token %}" class="card space-y-3 p-4">
+  {% csrf_token %}
+  <h2 class="text-base font-bold">{% translate "قبل زيارتك: جاوب على الأسئلة دي" %}</h2>
+  <p class="text-xs text-stone-500">{% translate "بتوفر وقت الكشف. الدكتور بيراجعها معاك." %}</p>
+  {% for q in intake_rows %}
+  <label class="form-field"><span>{{ q.text }}</span>
+    {% if q.kind == "choice" %}<select name="q_{{ q.pk }}"><option value="">-</option>{% for c in q.choices %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+    {% elif q.kind == "yes_no" %}<select name="q_{{ q.pk }}"><option value="">-</option><option value="أيوه">{% translate "أيوه" %}</option><option value="لا">{% translate "لا" %}</option></select>
+    {% elif q.kind == "date" %}<input type="date" name="q_{{ q.pk }}" class="input">
+    {% elif q.kind == "number" %}<input type="number" min="0" max="30" name="q_{{ q.pk }}" class="input num w-28" dir="ltr">
+    {% else %}<input name="q_{{ q.pk }}" class="input" dir="auto" maxlength="500">{% endif %}
+  </label>
+  {% endfor %}
+  <button class="btn-primary w-full">{% translate "ابعت الإجابات" %}</button>
+</form>
+{% endif %}
+
 {% if prescriptions %}
 <section class="card">
   <h2 class="border-b border-stone-200 px-4 py-3 text-base font-bold">{% translate "الروشتات" %}</h2>

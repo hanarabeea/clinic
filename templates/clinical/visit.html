@@ -8,6 +8,7 @@ in a drawer over the page, so the visit being written is never left (or reloaded
 {% include "clinical/partials/header.html" %}
 {% if emergency %}{% include "center/partials/emergency_band.html" %}{% endif %}
 {% if ob_patient %}{% include "obstetrics/partials/band.html" %}{% endif %}
+{% include "clinical/partials/first_visit.html" %}
 {% include "clinical/partials/snapshot.html" %}
 {% if new_results %}
 <button type="button" class="notice notice-warn mb-3 flex w-full items-center gap-2 text-start text-sm" data-drawer="{% url 'results:patient' patient.pk %}">{% icon "flask" "size-5 shrink-0" %}

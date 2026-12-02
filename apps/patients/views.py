@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -92,6 +93,9 @@ def patient_detail(request, pk):
         ctx["operations"] = (
             Operation.objects.filter(patient=patient).select_related("room").order_by("-planned_start")[:10]
         )
+    from apps.clinical import intake as intake_service
+
+    ctx["intake_left"] = len(intake_service.unanswered(patient))
     # her own link (plan 15 §4.3): only when the clinic switched links on
     from apps.online.models import OnlineSettings, PatientLink
 
@@ -344,3 +348,35 @@ def past_history_remove(request, pk, item_pk):
     services.remove_history(item)
     audit.log("patient.history_removed", request=request, target=patient, summary=item.get_kind_display())
     return _history_response(request, patient, changed=True)
+
+
+@require_perm("patient.edit_basic")
+def intake(request, pk):
+    """The pre-visit questionnaire for reception (docs/plan/16 phase 31): only what is still unanswered, unless
+    "عدّل" asks for every question. Answers are kept as reported until the doctor confirms them."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from apps.clinical import intake as intake_service
+
+    patient = _patient(request, pk)
+    show_all = request.GET.get("all") == "1"
+    nxt = request.GET.get("next") or request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        nxt = ""
+    error = ""
+    if request.method == "POST":
+        data = {k[2:]: v for k, v in request.POST.items() if k.startswith("q_")}
+        try:
+            n = intake_service.save_answers(patient, data, by=request.user)
+        except intake_service.IntakeError as e:
+            error = str(e)
+        else:
+            audit.log("patient.intake", request=request, target=patient, summary=str(n))
+            messages.success(request, _("الإجابات اتحفظت."))
+            return redirect(nxt or reverse("patients:detail", args=[patient.pk]))
+    answers = intake_service.answers_of(patient)
+    questions = intake_service.questions_for(patient)
+    rows = [(q, answers.get(q.pk)) for q in questions if show_all or q.pk not in answers]
+    ctx = {"patient": patient, "rows": rows, "error": error, "show_all": show_all, "next": nxt,
+           "answered": len(answers), "total": len(questions)}  # fmt: skip
+    return render(request, "patients/intake.html", ctx)

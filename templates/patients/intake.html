@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "استبيان قبل الكشف" %}{% endblock %}
+{% block content %}
+{% comment %}Reception fills the pre-visit questionnaire (docs/plan/16 phase 31). Only unanswered questions by default; the
+doctor confirms the answers on the visit page.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'patients:detail' patient.pk %}" class="btn-icon" aria-label="{% translate 'رجوع' %}">{% icon "arrow-right" "size-5" %}</a>
+  <div>
+    <h1>{% translate "استبيان قبل الكشف" %}</h1>
+    <p class="page-sub">{{ patient.full_name }} · {% blocktranslate with a=answered t=total %}اتجاوب {{ a }} من {{ t }}{% endblocktranslate %}</p>
+  </div>
+  {% if not show_all %}<a class="btn-ghost ms-auto" href="?all=1{% if next %}&next={{ next|urlencode }}{% endif %}">{% translate "عدّل كل الإجابات" %}</a>{% endif %}
+</div>
+{% if error %}<p class="notice notice-danger mb-3" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}<span>{{ error }}</span></p>{% endif %}
+<form method="post" class="card max-w-2xl space-y-4 p-4">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+  {% for q, a in rows %}
+  <div class="form-field">
+    <label for="q-{{ q.pk }}">{{ q.text }}{% if a and a.is_confirmed %} <span class="badge bg-green-50 text-green-800">{% translate "الدكتور أكدها" %}</span>{% endif %}</label>
+    {% if q.kind == "choice" or q.kind == "yes_no" %}
+    <select id="q-{{ q.pk }}" name="q_{{ q.pk }}">
+      <option value="">-</option>
+      {% if q.kind == "yes_no" %}
+      <option value="أيوه" {% if a.value == "أيوه" %}selected{% endif %}>{% translate "أيوه" %}</option><option value="لا" {% if a.value == "لا" %}selected{% endif %}>{% translate "لا" %}</option>
+      {% else %}{% for c in q.choices %}<option value="{{ c }}" {% if a.value == c %}selected{% endif %}>{{ c }}</option>{% endfor %}{% endif %}
+    </select>
+    {% elif q.kind == "date" %}
+    <input id="q-{{ q.pk }}" type="date" name="q_{{ q.pk }}" value="{{ a.value|default:'' }}" class="input">
+    {% elif q.kind == "number" %}
+    <input id="q-{{ q.pk }}" type="number" min="0" max="30" name="q_{{ q.pk }}" value="{{ a.value|default:'' }}" class="input num w-28" dir="ltr">
+    {% else %}
+    <input id="q-{{ q.pk }}" name="q_{{ q.pk }}" value="{{ a.value|default:'' }}" class="input" dir="auto" maxlength="500">
+    {% endif %}
+  </div>
+  {% empty %}
+  <p class="text-stone-600">{% translate "كل الأسئلة اتجاوبت." %}</p>
+  {% endfor %}
+  {% if rows %}<button class="btn-primary">{% translate "حفظ" %}</button>{% endif %}
+</form>
+{% endblock %}

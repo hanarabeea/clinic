@@ -112,6 +112,7 @@ def _panel_ctx(request, doctor, patient, error=""):
         ctx["on_waitlist"] = waitlist.open_entries(request.organization, doctor).filter(patient=patient).first()
     if patient is None or visit_type is None:
         return ctx
+    ctx["common_reasons"] = services.common_reasons(request.organization)
     ctx["upcoming"] = (
         Appointment.objects.for_org(request.organization)
         .filter(patient=patient, status__in=ACTIVE_STATUSES, start_at__gte=timezone.now())
@@ -227,6 +228,7 @@ def booking_confirm(request, patient_pk):
                 by=request.user,
                 start_at=start_at,
                 overbook=overbook,
+                reason=request.POST.get("reason", ""),
             )
         else:
             day = _parse_day(request.POST.get("day"))
@@ -238,6 +240,7 @@ def booking_confirm(request, patient_pk):
                 day=day,
                 period_key=request.POST.get("period_key"),
                 overbook=overbook,
+                reason=request.POST.get("reason", ""),
             )
     except services.BookingError as e:
         if request.htmx:
@@ -292,6 +295,16 @@ def appointment_confirm(request, pk):
     if request.htmx:
         return _toast(HttpResponse(""), _("الحجز اتأكد."), refresh=True)
     return redirect(_board(day=appt.date))
+
+
+@require_POST
+@require_perm("appointment.book")
+def appointment_reason(request, pk):
+    """Why she comes, written or corrected at check-in (docs/plan/16 phase 31). The text comes in the HX-Prompt."""
+    appt = _appt(request, pk)
+    text = request.headers.get("HX-Prompt", request.POST.get("reason", ""))
+    services.set_reason(appt, text, by=request.user)
+    return _toast(HttpResponse(""), _("سبب الزيارة اتسجل."), refresh=True)
 
 
 @require_perm("appointment.cancel")

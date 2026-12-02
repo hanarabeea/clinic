@@ -1367,3 +1367,30 @@ gotchas and conventions introduced in that phase.
   (check-circle button, `substitute_ok`) prints "أو أي بديل بنفس المادة الفعالة" on the PDF.
 - Dependency added (owner's OK, 2026-12-02): `segno` (QR codes, used in phase 32).
 - Tests: `tests/test_phase30.py`.
+
+## Visit reason, questionnaire, first visit, comparison notes (Phase 31, 2026-12-02)
+- `Appointment.reason` (reported by reception / the patient, never the doctor's finding): `scheduling.services.book(...,
+  reason=)`, `walk_in(..., reason=)`, kept on a reschedule, `set_reason` (no version bump), `common_reasons(org)` (the
+  datalist). Booking panel field (walk-in includes it), board row shows it, ⋯ → "سبب الزيارة"
+  (`scheduling:appointment_reason`, `hx-prompt`, appointment.book), online booking form, doctor's first-visit panel
+  ("استخدمه كشكوى" copies it into the chief complaint on a press).
+- Questionnaire (`clinical/intake.py`; models `IntakeQuestion` (kind text / number / date / choice / yes-no, `target`,
+  `specialty` "" or "obgyn", `women_only`; switched off, never deleted), `IntakeAnswer` (one per patient + question,
+  `source` reception / patient / doctor, `confirmed_at/by`, history)). `ensure_questions` seeds `DEFAULTS` once;
+  `questions_for(patient)` = the clinic's + specialty + sex; `save_answers` validates per kind (Arabic digits, no future
+  date, choice in the list), skips unchanged answers and **un-confirms a changed one**; `confirm` / `confirm_all` write a
+  targeted answer into the file once (`_apply`: allergies, current medicines via `add_medication`, chronic conditions,
+  past history surgical / family / social, ObstetricProfile.last_period); "لا / مفيش" to the allergy question =
+  `Patient.no_known_allergies_at/by` (`mark_no_known_allergies`, refused when an allergy exists; a new allergy clears
+  it). Screens: reception `patients:intake` (only unanswered, `?all=1` to edit), patient link (`online:portal_intake`
+  when she has a booking ahead), Settings → "أسئلة قبل الكشف" (`clinical:intake_questions`). Merge moves the duplicate's
+  answers to questions the kept file didn't answer.
+- First visit (`intake.first_visit`, `clinical/partials/first_visit.html` above the snapshot): what is recorded, the
+  "مش متسجل" list (allergies, chronic, medicines, surgeries, family, last period), G/P/A/L and the week, the answers with
+  "قالها: ..." until confirmed (`clinical:intake_confirm`, `intake_confirm_all`, `intake_nka`, clinical.edit). On a
+  returning patient only the reason and unconfirmed answers show. Header shows "مفيش حساسية معروفة".
+- Comparison (`workspace.comparison(visit, prev)` → `Compared`): weight, BP, pulse, temperature, glucose and, with an
+  antenatal sheet, the week, fundal height, fetal heart rate, EFW; previous value with its date next to today's; state
+  changed / same / missing_now / missing_before (never a judgement). Collapsible "مقارنة بالزيارة اللي فاتت" under the
+  snapshot.
+- Tests: `tests/test_phase31.py`. `test_clinical.post_only` lists the new POST-only URLs.

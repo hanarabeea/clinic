@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "أسئلة قبل الكشف" %}{% endblock %}
+{% block content %}
+{% comment %}The clinic's pre-visit questionnaire (docs/plan/16 phase 31). Reception or the patient answers; the doctor
+confirms. "بيتسجل في" = where a confirmed answer is also written in the file.{% endcomment %}
+<div class="page-head"><h1>{% translate "الإعدادات" %}</h1></div>
+{% include "partials/settings_tabs.html" %}
+<p class="mb-4 max-w-3xl text-sm text-stone-600">{% translate "الأسئلة دي بيجاوبها الاستقبال أو المريض من اللينك بتاعه قبل الكشف، والدكتور بيأكدها. السؤال اللي اتجاوب مش بيتسأل تاني. أسئلة النسا بتظهر في عيادات النسا بس." %}</p>
+<div class="card max-w-4xl overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "السؤال" %}</th><th>{% translate "نوع الإجابة" %}</th><th>{% translate "بيتسجل في" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for q in questions %}
+      <tr class="{% if not q.is_active %}text-stone-500{% endif %}">
+        <td><span class="font-semibold">{{ q.text }}</span>
+          {% if q.specialty == "obgyn" %}<span class="badge bg-brand-soft text-brand">{% translate "نسا" %}</span>{% endif %}
+          {% if q.women_only %}<span class="badge bg-stone-100 text-stone-700">{% translate "للستات" %}</span>{% endif %}
+          {% if not q.is_active %}<span class="badge bg-stone-200 text-stone-700">{% translate "متوقف" %}</span>{% endif %}
+          {% if q.choices %}<span class="block text-xs text-stone-500">{{ q.choices|join:" / " }}</span>{% endif %}</td>
+        <td class="text-sm">{{ q.get_kind_display }}</td>
+        <td class="text-sm">{{ q.get_target_display }}</td>
+        <td class="text-end"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="question" value="{{ q.pk }}">
+          <button class="btn-ghost min-h-8 px-2 py-1 text-xs">{% if q.is_active %}{% translate "وقّفه" %}{% else %}{% translate "شغّله" %}{% endif %}</button></form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<form method="post" class="card mt-4 grid max-w-4xl gap-3 p-4 sm:grid-cols-4">
+  {% csrf_token %}<input type="hidden" name="action" value="add">
+  <h2 class="section-title sm:col-span-4">{% translate "سؤال جديد" %}</h2>
+  <label class="form-field sm:col-span-2"><span>{% translate "السؤال" %}</span><input name="text" class="input" required maxlength="200"></label>
+  <label class="form-field"><span>{% translate "نوع الإجابة" %}</span><select name="kind">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+  <label class="form-field"><span>{% translate "بيتسجل في" %}</span><select name="target">{% for k, l in targets %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+  <label class="form-field sm:col-span-2"><span>{% translate "الاختيارات (بفاصلة)" %}</span><input name="choices" class="input" placeholder="{% translate 'مثلًا: لا، أيوه، مش متأكد' %}"></label>
+  <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="obgyn"> {% translate "لعيادات النسا بس" %}</label>
+  <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="women_only"> {% translate "للستات بس" %}</label>
+  <div class="sm:col-span-4"><button class="btn-primary">{% translate "إضافة" %}</button></div>
+</form>
+{% endblock %}

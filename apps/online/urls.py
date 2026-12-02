@@ -17,6 +17,7 @@ urlpatterns = [
     path("p/<str:token>/bookings/<int:pk>/cancel/", views.portal_cancel, name="portal_cancel"),
     path("p/<str:token>/bookings/<int:pk>/move/", views.portal_move, name="portal_move"),
     path("p/<str:token>/prescriptions/<int:pk>/", views.portal_prescription, name="portal_prescription"),
+    path("p/<str:token>/intake/", views.portal_intake, name="portal_intake"),
     # staff
     path("org/settings/online/", views.settings_view, name="settings"),
     path("patients/<int:pk>/link/send/", views.send_link, name="send_link"),

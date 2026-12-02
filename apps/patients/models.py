@@ -66,6 +66,11 @@ class Patient(TenantScopedModel):
         _("الرقم القومي"), max_length=14, blank=True, help_text=_("بيملى تاريخ الميلاد والنوع لوحده.")
     )
     husband_name = models.CharField(_("اسم الزوج"), max_length=150, blank=True)
+    # "no known allergies", said and confirmed (phase 31): empty allergies alone means "not asked yet"
+    no_known_allergies_at = models.DateTimeField(null=True, blank=True)
+    no_known_allergies_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     address = models.CharField(_("العنوان"), max_length=300, blank=True)
     occupation = models.CharField(_("المهنة"), max_length=150, blank=True)
     preferred_channel = models.CharField(

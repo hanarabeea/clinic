@@ -23,6 +23,7 @@
     {% include "partials/field.html" with field=form.name %}
     {% include "partials/field.html" with field=form.phone %}
     {% include "partials/field.html" with field=form.gender %}
+    {% include "partials/field.html" with field=form.reason %}
     <label class="flex items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" name="consent" checked class="mt-1"> {{ form.consent.label }}</label>
   </div>
   <div id="details-msg"></div>

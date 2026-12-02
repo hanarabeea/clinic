@@ -20,6 +20,7 @@ class DetailsForm(forms.Form):
         widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel", "dir": "ltr"}),
     )  # fmt: skip
     gender = forms.ChoiceField(label=_("النوع"), choices=Gender.choices, initial=Gender.FEMALE)
+    reason = forms.CharField(label=_("سبب الزيارة (اختياري)"), required=False, max_length=150)
     consent = forms.BooleanField(
         label=_("موافق إن العيادة تبعتلي رسايل بالمواعيد على الواتساب"), required=False, initial=True
     )

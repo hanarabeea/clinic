@@ -15,7 +15,7 @@
     {% if a.source == "walk_in" %}<span class="badge bg-stone-100 text-stone-600">{% translate "فوري" %}</span>{% endif %}
     {% if a.is_overbooked %}<span class="badge bg-amber-50 text-amber-800">{% translate "استثنائي" %}</span>{% endif %}
   </td>
-  <td class="hidden px-3 py-2 text-stone-600 md:table-cell">{{ a.visit_type.name_ar }}{% for o in e.services %}<span class="block text-xs text-stone-600">+ {{ o.name }}{% if o.quantity > 1 %} <span class="num" dir="ltr">x{{ o.quantity }}</span>{% endif %}</span>{% endfor %}</td>
+  <td class="hidden px-3 py-2 text-stone-600 md:table-cell">{{ a.visit_type.name_ar }}{% if a.reason %}<span class="block text-xs text-stone-500" dir="auto">{{ a.reason }}</span>{% endif %}{% for o in e.services %}<span class="block text-xs text-stone-600">+ {{ o.name }}{% if o.quantity > 1 %} <span class="num" dir="ltr">x{{ o.quantity }}</span>{% endif %}</span>{% endfor %}</td>
   <td class="whitespace-nowrap px-3 py-2">
     {% if a.status == "arrived" %}<span class="badge bg-amber-100 text-amber-900">{% translate "وصل" %}</span> <span class="num text-xs text-stone-600">{% blocktranslate with m=e.waiting %}مستني {{ m }} دقيقة{% endblocktranslate %}</span>
     {% elif e.late_minutes and day == today %}<span class="badge bg-red-50 font-semibold text-red-800">{% icon "warning" "size-3.5" %}{% blocktranslate with m=e.late_minutes %}متأخر {{ m }} دقيقة{% endblocktranslate %}</span>

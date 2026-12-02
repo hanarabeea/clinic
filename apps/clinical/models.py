@@ -228,3 +228,84 @@ class MedicalDocument(TenantScopedModel):
 
     def __str__(self):
         return f"{self.number} {self.title}"
+
+
+class IntakeKind(models.TextChoices):
+    YES_NO = "yes_no", _("أيوه / لأ")
+    TEXT = "text", _("نص")
+    NUMBER = "number", _("رقم")
+    DATE = "date", _("تاريخ")
+    CHOICE = "choice", _("اختيار")
+
+
+class IntakeTarget(models.TextChoices):
+    """Where a confirmed answer is also written in the file (none = it stays an answer)."""
+
+    NONE = "", _("مفيش")
+    ALLERGY = "allergy", _("الحساسية")
+    MEDICATION = "medication", _("الأدوية المستمرة")
+    CHRONIC = "chronic", _("الأمراض المزمنة")
+    SURGERY = "surgery", _("عمليات سابقة")
+    FAMILY = "family", _("تاريخ عائلي")
+    SOCIAL = "social", _("عادات (تدخين...)")
+    LMP = "lmp", _("آخر دورة")
+
+
+class IntakeQuestion(TenantScopedModel):
+    """The clinic's pre-visit questionnaire (docs/plan/16 phase 31), per specialty ("" = every clinic). Switched off,
+    never deleted (answers point to it)."""
+
+    text = models.CharField(_("السؤال"), max_length=200)
+    kind = models.CharField(_("نوع الإجابة"), max_length=10, choices=IntakeKind.choices, default=IntakeKind.TEXT)
+    choices = models.JSONField(_("الاختيارات"), default=list, blank=True)
+    target = models.CharField(_("بيتسجل في"), max_length=12, choices=IntakeTarget.choices, blank=True, default="")
+    specialty = models.CharField(_("التخصص"), max_length=20, blank=True)  # "" = all, "obgyn" = OB/GYN clinics
+    women_only = models.BooleanField(_("للستات بس"), default=False)
+    key = models.CharField(max_length=30, blank=True)  # the default question it came from
+    order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("سؤال قبل الزيارة")
+        verbose_name_plural = _("أسئلة قبل الزيارة")
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.text
+
+
+class AnswerSource(models.TextChoices):
+    RECEPTION = "reception", _("الاستقبال")
+    PATIENT = "patient", _("المريض")
+    DOCTOR = "doctor", _("الدكتور")
+
+
+class IntakeAnswer(TenantScopedModel):
+    """One patient's answer to one question: who gave it, and whether the doctor confirmed it. Reported answers stay
+    visibly "not confirmed" until then. Changes are kept in the history."""
+
+    patient = models.ForeignKey("patients.Patient", on_delete=models.CASCADE, related_name="intake_answers")
+    question = models.ForeignKey(IntakeQuestion, on_delete=models.PROTECT, related_name="answers")
+    value = models.CharField(_("الإجابة"), max_length=500, blank=True)
+    source = models.CharField(max_length=10, choices=AnswerSource.choices, default=AnswerSource.RECEPTION)
+    recorded_by = models.ForeignKey(dj_settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    confirmed_by = models.ForeignKey(
+        dj_settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = _("إجابة قبل الزيارة")
+        verbose_name_plural = _("إجابات قبل الزيارة")
+        constraints = [models.UniqueConstraint(fields=["patient", "question"], name="uniq_intake_answer")]
+
+    def __str__(self):
+        return f"{self.patient_id}: {self.question_id}"
+
+    @property
+    def is_confirmed(self) -> bool:
+        return self.confirmed_at is not None

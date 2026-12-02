@@ -108,7 +108,7 @@ def book_details(request, slug):
         resp = render(request, "online/partials/details_error.html", _ctx(org, ns, form=form))
         return _public(_into(resp, "#details-msg"))
     data = form.cleaned_data
-    payload = {k: data[k] for k in ("visit_type", "choice", "name", "gender", "consent")}
+    payload = {k: data[k] for k in ("visit_type", "choice", "name", "gender", "consent", "reason")}
     try:
         bc = services.request_code(org, phone_raw=data["phone"], payload=payload, ip=_ip(request))
         choice = services.find_choice(vt, data["choice"], ns=ns)
@@ -169,6 +169,9 @@ def _portal_ctx(link, **extra):
         Prescription.objects.filter(patient=patient, status=RxStatus.FINAL).order_by("-issued_at", "-id")[:10]
     )
     ctx["invoices"] = list(Invoice.objects.filter(patient=patient).order_by("-date", "-id")[:10])
+    from apps.clinical import intake
+
+    ctx["intake_rows"] = intake.unanswered(patient) if coming else []
     if ns.show_results:
         from apps.results.models import LabResult
 
@@ -292,3 +295,20 @@ def revoke_link(request, pk):
     audit.log("patient_link.revoked", request=request, target=patient)
     messages.success(request, _("اللينك وقف."))
     return redirect("patients:detail", pk=patient.pk)
+
+
+@require_POST
+@public_limit
+def portal_intake(request, token):
+    """The patient answers the pre-visit questions from her link (docs/plan/16 phase 31); the doctor confirms them."""
+    from apps.clinical import intake
+    from apps.clinical.models import AnswerSource
+
+    link = _link(token)
+    data = {k[2:]: v for k, v in request.POST.items() if k.startswith("q_")}
+    try:
+        intake.save_answers(link.patient, data, source=AnswerSource.PATIENT)
+        notice, error = _("شكرًا، الإجابات وصلت للدكتور."), ""
+    except intake.IntakeError as e:
+        notice, error = "", str(e)
+    return _public(render(request, "online/portal.html", _portal_ctx(link, token=token, notice=notice, error=error)))

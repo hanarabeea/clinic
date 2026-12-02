@@ -18,6 +18,7 @@ urlpatterns = [
     path("appointments/<int:pk>/reschedule/", views.reschedule_options, name="reschedule_options"),
     path("appointments/<int:pk>/reschedule/confirm/", views.reschedule_confirm, name="reschedule_confirm"),
     path("appointments/<int:pk>/confirm/", views.appointment_confirm, name="appointment_confirm"),
+    path("appointments/<int:pk>/reason/", views.appointment_reason, name="appointment_reason"),
     path("appointments/<int:pk>/cancel/", views.appointment_cancel, name="appointment_cancel"),
     path("appointments/affected/", views.affected_appointments, name="affected"),
     path("waitlist/", views.waitlist_view, name="waitlist"),

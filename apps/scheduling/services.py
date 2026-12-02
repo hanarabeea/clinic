@@ -150,6 +150,7 @@ def book(
     source=BookingSource.PHONE,
     overbook=False,
     notify=True,
+    reason="",
 ):
     if doctor.booking_mode == BookingMode.SLOTS:
         if start_at is None:
@@ -190,6 +191,7 @@ def book(
             price=price,
             followup_of=followup_of,
             booked_by=by,
+            reason=(reason or "").strip()[:150],
         )
     else:
         if period_key:
@@ -230,6 +232,7 @@ def book(
             price=price,
             followup_of=followup_of,
             booked_by=by,
+            reason=(reason or "").strip()[:150],
         )
 
     AppointmentEvent.objects.create(
@@ -256,6 +259,7 @@ def reschedule(appt, *, by, new_start_at=None, new_day=None, new_period_key=None
         period_key=new_period_key,
         source=appt.source,
         notify=False,  # on_rescheduled sends "rescheduled" instead of a fresh confirmation
+        reason=appt.reason,
     )
     new_appt.price, new_appt.discount, new_appt.followup_of_id = appt.price, appt.discount, appt.followup_of_id
     new_appt.discount_reason = appt.discount_reason
@@ -427,11 +431,18 @@ def reschedule_to_suggestion(appt, *, by, horizon_days=30):
 
 
 @transaction.atomic
-def walk_in(*, patient, doctor, visit_type, by, overbook=False, now=None):
+def walk_in(*, patient, doctor, visit_type, by, overbook=False, now=None, reason=""):
     """Same-day booking that is immediately `arrived`. No confirmation message (source=walk_in)."""
     now = now or timezone.now()
     today = timezone.localtime(now, CAIRO).date()
-    common = {"patient": patient, "doctor": doctor, "visit_type": visit_type, "by": by, "source": BookingSource.WALK_IN}
+    common = {
+        "patient": patient,
+        "doctor": doctor,
+        "visit_type": visit_type,
+        "by": by,
+        "source": BookingSource.WALK_IN,
+        "reason": reason,
+    }
     if doctor.booking_mode == BookingMode.SLOTS:
         slots = free_slots(doctor, visit_type, today)
         if slots:
@@ -596,3 +607,21 @@ def mark_no_shows(now=None):
         except InvalidTransition:
             continue  # changed meanwhile (e.g. just arrived)
     return marked
+
+
+def set_reason(appt, text: str, *, by=None):
+    """Reception writes (or corrects) why she comes. Not a time change: the version and messages are untouched."""
+    appt = Appointment.objects.select_for_update().get(pk=appt.pk)
+    appt.reason = (text or "").strip()[:150]
+    appt.save(update_fields=["reason", "updated_at"])
+    return appt
+
+
+def common_reasons(org, limit=12) -> list[str]:
+    """The reasons reception wrote most often lately (suggestions under the field; free text stays free)."""
+    from collections import Counter
+
+    recent = (
+        Appointment.objects.filter(organization=org).exclude(reason="").order_by("-id").values_list("reason", flat=True)
+    )
+    return [r for r, _n in Counter(" ".join(r.split()) for r in recent[:500]).most_common(limit)]

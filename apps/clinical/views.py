@@ -179,7 +179,66 @@ def visit_view(request, pk):
     from apps.results import services as results
 
     ctx["new_results"] = list(results.to_review(request.organization, patient=visit.patient))
+    ctx.update(_first_ctx(visit, ctx.get("prev")))
     return render(request, "clinical/visit.html", ctx)
+
+
+def _first_ctx(visit, prev=None, *, is_first=None):
+    """The first-visit panel (docs/plan/16 phase 31)."""
+    from . import intake
+
+    if is_first is None:
+        is_first = prev is None and workspace.previous_visit(visit) is None
+    first = intake.first_visit(visit, is_first=is_first)
+    unconfirmed = [a for a in first.answers if not a.is_confirmed]
+    return {"first": first, "has_unconfirmed": bool(unconfirmed), "unconfirmed_count": len(unconfirmed)}
+
+
+def _first_panel(request, visit):
+    ctx = {"visit": visit, **_first_ctx(visit)}
+    return render(request, "clinical/partials/first_visit.html", ctx)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def intake_confirm(request, pk, answer_pk):
+    from . import intake
+    from .models import IntakeAnswer
+
+    visit = _visit(request, pk)
+    answer = get_object_or_404(IntakeAnswer.objects.for_org(request.organization).filter(patient=visit.patient),
+                                pk=answer_pk)  # fmt: skip
+    intake.confirm(answer, by=request.user)
+    audit.log("patient.intake_confirmed", request=request, target=visit.patient, summary=answer.question.text[:80])
+    return _first_panel(request, visit)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def intake_confirm_all(request, pk):
+    from . import intake
+
+    visit = _visit(request, pk)
+    n = intake.confirm_all(visit.patient, by=request.user)
+    audit.log("patient.intake_confirmed", request=request, target=visit.patient, summary=f"all ({n})")
+    return _first_panel(request, visit)
+
+
+@require_POST
+@require_perm("clinical.edit")
+@desk_unlocked
+def intake_nka(request, pk):
+    from . import intake
+
+    visit = _visit(request, pk)
+    try:
+        intake.mark_no_known_allergies(visit.patient, by=request.user)
+    except intake.IntakeError:
+        pass  # an allergy was added meanwhile: the panel shows it
+    audit.log("patient.no_known_allergies", request=request, target=visit.patient)
+    return _first_panel(request, visit)
 
 
 @require_POST
@@ -659,3 +718,42 @@ def document_templates(request):
         "variables": documents.VARIABLES, "error": error, "saved": saved,
     }  # fmt: skip
     return render(request, "clinical/document_templates.html", ctx)
+
+
+@require_perm("settings.manage")
+def intake_questions(request):
+    """Settings → "أسئلة قبل الكشف": the clinic's questionnaire. A question is switched off, never deleted."""
+    from . import intake
+    from .models import IntakeKind, IntakeQuestion, IntakeTarget
+
+    org = request.organization
+    intake.ensure_questions(org)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "add":
+            text = " ".join(request.POST.get("text", "").split())[:200]
+            kind = request.POST.get("kind", IntakeKind.TEXT)
+            target = request.POST.get("target", "")
+            choices = [c.strip() for c in request.POST.get("choices", "").replace("،", ",").split(",") if c.strip()]
+            if not text or kind not in IntakeKind.values or target not in IntakeTarget.values:
+                messages.error(request, _("اكتب السؤال واختار نوعه."))
+            elif kind == IntakeKind.CHOICE and len(choices) < 2:
+                messages.error(request, _("سؤال الاختيار محتاج اختيارين على الأقل."))
+            else:
+                last = IntakeQuestion.objects.filter(organization=org).order_by("-order").first()
+                IntakeQuestion.objects.create(
+                    organization=org, text=text, kind=kind, target=target, choices=choices,
+                    specialty="obgyn" if request.POST.get("obgyn") else "",
+                    women_only=bool(request.POST.get("women_only")), order=(last.order + 1) if last else 0,
+                )  # fmt: skip
+                audit.log("settings.intake", request=request, summary=text[:80])
+        elif action == "toggle":
+            q = get_object_or_404(IntakeQuestion.objects.for_org(org), pk=request.POST.get("question"))
+            q.is_active = not q.is_active
+            q.save(update_fields=["is_active", "updated_at"])
+        return redirect("clinical:intake_questions")
+    ctx = {
+        "questions": IntakeQuestion.objects.for_org(org).order_by("order", "id"),
+        "kinds": IntakeKind.choices, "targets": IntakeTarget.choices, "tab": "intake",
+    }  # fmt: skip
+    return render(request, "clinical/intake_questions.html", ctx)

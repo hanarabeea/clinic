@@ -17,6 +17,7 @@
     <div x-show="more" @click.outside="more = false" @keydown.escape="more = false" x-cloak class="menu absolute end-0 z-20 mt-1 w-48">
       {% if can.payment_record and e.balance.status != "free" %}<button class="menu-item" hx-get="{% url 'reception:payment' a.pk %}" hx-target="#modal">{% icon "money" %}{% translate "تسجيل دفع" %}</button>{% endif %}
       {% if can.invoice_discount and a.price and a.status != "no_show" %}<button class="menu-item" hx-get="{% url 'reception:discount' a.pk %}" hx-target="#modal">{% icon "tag" %}{% translate "خصم على الكشف" %}</button>{% endif %}
+      {% if can.appointment_book and a.status in "booked confirmed arrived" %}<button class="menu-item" hx-post="{% url 'scheduling:appointment_reason' a.pk %}" hx-prompt="{% translate 'سبب الزيارة؟' %}" hx-swap="none">{% icon "note-pencil" %}{% translate "سبب الزيارة" %}</button>{% endif %}
       {% if can.invoice_view %}<a class="menu-item" href="{% url 'invoicing:account' a.patient_id %}">{% icon "receipt" %}{% translate "الحساب والفواتير" %}</a>{% endif %}
       {% if can.service_order and a.status != "no_show" %}<button class="menu-item" hx-get="{% url 'center:orders' a.pk %}" hx-target="#modal">{% icon "first-aid-kit" %}{% translate "خدمات على الزيارة" %}</button>{% endif %}
       {% if e.emergency and can.emergency_register %}<button class="menu-item" hx-get="{% url 'center:emergency_disposition' e.emergency.pk %}" hx-target="#modal">{% icon "siren" %}{% translate "التصرف في الحالة" %}</button>{% endif %}

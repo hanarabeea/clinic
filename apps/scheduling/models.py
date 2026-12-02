@@ -108,6 +108,8 @@ class Appointment(TenantScopedModel):
     completed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.CharField(max_length=200, blank=True)
+    # why she comes, as reception / the patient said it (docs/plan/16 phase 31): reported, not the doctor's finding
+    reason = models.CharField(_("سبب الزيارة"), max_length=150, blank=True)
     notes = models.CharField(max_length=300, blank=True)
 
     class Meta:

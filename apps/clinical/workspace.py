@@ -141,6 +141,7 @@ def snapshot(visit):
         "followup_due": followup_due(prev),
         # measured from her last visit with this doctor: a visit with another doctor in between is news
         "since": since_last(visit, previous_visit(visit, same_doctor=True) or prev),
+        "compared": comparison(visit, prev),
     }
 
 
@@ -279,3 +280,72 @@ def since_last(visit, prev) -> list[Since]:
     if message and message.body.strip():
         out.append(Since("chat-circle-text", _("بعتت للعيادة: %(t)s") % {"t": message.body.strip()[:80]}))
     return out
+
+
+# --- the visit comparison (docs/plan/16 phase 31) -----------------------------------------------------------------
+
+
+@dataclass
+class Compared:
+    label: str
+    unit: str
+    before: str  # "" = not recorded then
+    before_on: object
+    now: str  # "" = not recorded (yet) today
+    state: str  # changed / same / missing_now / missing_before
+
+
+def _fmt(value) -> str:
+    if value in (None, ""):
+        return ""
+    if isinstance(value, float):
+        return f"{value:g}"
+    text = str(value)
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def comparison(visit, prev) -> list[Compared]:
+    """Each measurement of this visit next to the previous visit's, with its date. "Missing" is never read as a change,
+    and a change is never read as good or bad."""
+    if prev is None:
+        return []
+    now, before = vitals_of(visit), vitals_of(prev)
+    before_on = timezone.localtime(prev.finished_at or prev.created_at, CAIRO).date()
+
+    def bp(v):
+        return f"{v.bp_systolic}/{v.bp_diastolic or '-'}" if v and v.bp_systolic else ""
+
+    pairs = [
+        (_("الوزن"), "kg", _fmt(getattr(before, "weight_kg", None)), _fmt(getattr(now, "weight_kg", None))),
+        (_("الضغط"), "mmHg", bp(before), bp(now)),
+        (_("النبض"), "/min", _fmt(getattr(before, "pulse", None)), _fmt(getattr(now, "pulse", None))),
+        (_("الحرارة"), "°C", _fmt(getattr(before, "temperature_c", None)), _fmt(getattr(now, "temperature_c", None))),
+        (_("السكر"), "mg/dL", _fmt(getattr(before, "blood_glucose", None)), _fmt(getattr(now, "blood_glucose", None))),
+    ]
+    try:
+        sheet_now = visit.antenatal
+    except Exception:  # no antenatal sheet on this visit
+        sheet_now = None
+    try:
+        sheet_before = prev.antenatal
+    except Exception:
+        sheet_before = None
+    if sheet_now or sheet_before:
+        pairs += [
+            (_("عمر الحمل"), "", getattr(sheet_before, "ga_label", ""), getattr(sheet_now, "ga_label", "")),
+            (_("ارتفاع الرحم"), "cm", _fmt(getattr(sheet_before, "fundal_height_cm", None)),
+             _fmt(getattr(sheet_now, "fundal_height_cm", None))),
+            (_("نبض الجنين"), "/min", _fmt(getattr(sheet_before, "fetal_heart_rate", None)),
+             _fmt(getattr(sheet_now, "fetal_heart_rate", None))),
+            (_("وزن الجنين"), "g", _fmt(getattr(sheet_before, "efw_g", None)), _fmt(getattr(sheet_now, "efw_g", None))),
+        ]  # fmt: skip
+    rows = []
+    for label, unit, b, n in pairs:
+        if not b and not n:
+            continue
+        if b and n:
+            state = "same" if b == n else "changed"
+        else:
+            state = "missing_now" if b else "missing_before"
+        rows.append(Compared(label, unit, b, before_on, n, state))
+    return rows
