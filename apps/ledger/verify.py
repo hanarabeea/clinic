@@ -101,6 +101,7 @@ def _documents(org):
         ("purchasing.supplierpayment", "cancel"),
     )
     yield from _asset_documents(org)
+    yield from _claim_documents(org)
 
 
 def _asset_documents(org):
@@ -128,8 +129,51 @@ def _asset_documents(org):
         yield f"رجوع عن بيع أصول (مرة {k})", undone, ("assets.fixedasset", f"undo:{k}")
 
 
+def _claim_documents(org):
+    """Insurance claims: a line's current answer posts `answer:<n>` when it rejected something; a closed batch that
+    wrote off what never came posts `close`. Earlier answers are paired with their undo in `_claim_undo_problems`."""
+    from apps.claims.models import ClaimBatch, ClaimItem
+
+    rejected = ClaimItem.objects.filter(organization=org, is_active=True, answered=True, rejected__gt=0)
+    for n in sorted(set(rejected.values_list("answer_no", flat=True))):
+        yield f"مرفوضات المطالبات (رد {n})", rejected.filter(answer_no=n), ("claims.claimitem", f"answer:{n}")
+    closed = ClaimBatch.objects.filter(organization=org, written_off__gt=0)
+    yield "مطالبات اتقفلت بخسارة", closed, ("claims.claimbatch", "close")
+
+
+def _claim_undo_problems(entries):
+    """An answer that was taken back (its number is below the line's current one, or the line waits again) must have
+    its reversal."""
+    from apps.claims.models import ClaimItem
+
+    rows = entries.filter(source_type="claims.claimitem").values_list("source_id", "source_event", "number")
+    answers, undone = {}, set()
+    for source_id, event, number in rows:
+        kind, _sep, n = event.partition(":")
+        if kind == "answer":
+            answers[(source_id, n)] = number
+        elif kind == "undo":
+            undone.add((source_id, n))
+    if not answers:
+        return
+    current = {
+        pk: (answered, str(no))
+        for pk, answered, no in ClaimItem.objects.filter(pk__in={k[0] for k in answers}).values_list(
+            "pk", "answered", "answer_no"
+        )
+    }
+    missing = [
+        number
+        for (pk, n), number in answers.items()
+        if pk in current and current[pk] != (True, n) and (pk, n) not in undone
+    ]
+    if missing:
+        yield Problem("document.no_entry", f"ردود مطالبات اترجع فيها من غير قيد عكس: {_names(missing)}")
+
+
 def check_documents(org):
     entries = JournalEntry.objects.filter(organization=org, status=EntryStatus.POSTED)
+    yield from _claim_undo_problems(entries)
     for label, docs, source in _documents(org):
         source_type, event = source if isinstance(source, tuple) else (source, "")
         have = set(entries.filter(source_type=source_type, source_event=event).values_list("source_id", flat=True))
@@ -253,6 +297,9 @@ def check_numbering(org):
     yield from _gaps(SupplierPayment.objects.filter(organization=org), ["fiscal_year_id"], "مدفوعات الموردين")
     yield from _gaps(PurchaseOrder.objects.filter(organization=org), ["fiscal_year_id"], "أوامر الشراء")
     yield from _gaps(StockDoc.objects.filter(organization=org), ["fiscal_year_id", "kind"], "مستندات المخزن")
+    from apps.claims.models import ClaimBatch
+
+    yield from _gaps(ClaimBatch.objects.filter(organization=org), ["fiscal_year_id"], "المطالبات")
     from apps.assets.models import FixedAsset
 
     yield from _gaps(FixedAsset.objects.filter(organization=org), ["organization_id"], "الأصول الثابتة")

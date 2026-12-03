@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{{ batch.label }}{% endblock %}
+{% block content %}
+{% comment %}One claim. Draft: it follows its invoices (refresh) and lines can be left out. Sent: each line gets the
+payer's answer; what it rejects goes to the patient or is written off (posted at once). Money from the payer is a
+receipt voucher on its account; closing writes off what was approved and will not come.{% endcomment %}
+<div class="page-head">
+  <a href="{% url 'claims:home' %}" class="btn-icon" aria-label="{% translate 'رجوع للمطالبات' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1><span class="num" dir="ltr">{{ batch.label }}</span> {% include "claims/partials/status.html" with s=batch.status label=batch.get_status_display %}</h1>
+    <p class="page-sub">{{ batch.payer.name }}، {% translate "فواتير لحد آخر" %} <span class="num" dir="ltr">{{ batch.month|date:"m/Y" }}</span>{% if batch.submitted_on %}، {% translate "اتبعتت" %} {{ batch.submitted_on|day }}{% endif %}{% if batch.payer_ref %}، {% translate "رقمها عند الجهة" %} <span class="num" dir="ltr">{{ batch.payer_ref }}</span>{% endif %}</p>
+  </div>
+  <span class="ms-auto"></span>
+  <a href="{% url 'claims:batch' batch.pk %}?format=xlsx" class="btn-ghost">{% icon "table" "size-4" %}Excel</a>
+  <a href="{% url 'claims:batch' batch.pk %}?format=pdf" target="_blank" class="btn-ghost">{% icon "printer" "size-4" %}{% translate "طباعة للجهة" %}</a>
+</div>
+{% if batch.end_reason %}<p class="notice notice-info mb-4">{% icon "info" "size-5 shrink-0" %}<span>{{ batch.get_status_display }}: {{ batch.end_reason }}{% if batch.written_off %}، {% translate "اتشال خسارة" %} <span class="num" dir="ltr">{{ batch.written_off|money0 }}</span>{% endif %}</span></p>{% endif %}
+{% if missing %}<p class="notice notice-warn mb-4">{% icon "warning" "size-5 shrink-0" %}<span>{% blocktranslate count n=missing|length %}فاتورة من غير رقم موافقة مسبقة، والجهة بتطلبه.{% plural %}{{ n }} فواتير من غير رقم موافقة مسبقة، والجهة بتطلبه.{% endblocktranslate %}</span></p>{% endif %}
+
+<div class="stat-strip mb-4">
+  <div class="stat"><div class="stat-label">{% translate "المطلوب" %}</div><div class="stat-value" dir="ltr">{{ t.claimed|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "موافق عليه" %}</div><div class="stat-value" dir="ltr">{{ t.approved|money0 }}</div>{% if t.pending %}<div class="text-xs text-stone-600">{% translate "لسه مستني رد" %} <span class="num" dir="ltr">{{ t.pending|money0 }}</span></div>{% endif %}</div>
+  <div class="stat"><div class="stat-label">{% translate "مرفوض" %}</div><div class="stat-value" dir="ltr">{{ t.rejected|money0 }}</div></div>
+  <div class="stat"><div class="stat-label">{% translate "اتحصّل" %}</div><div class="stat-value" dir="ltr">{{ t.received|money0 }}</div></div>
+  <div class="stat bg-brand-soft"><div class="stat-label text-brand">{% translate "الباقي على الجهة" %}</div><div class="stat-value font-bold text-brand" dir="ltr">{{ t.outstanding|money0 }}</div></div>
+</div>
+
+{% if can.claim_manage and batch.status == 'draft' %}
+<div class="card mb-4 flex flex-wrap items-end gap-3 p-4">
+  <form method="post" action="{% url 'claims:refresh' batch.pk %}">{% csrf_token %}<button class="btn-ghost">{% translate "حدّث من الفواتير" %}</button></form>
+  <form method="post" action="{% url 'claims:submit' batch.pk %}" class="ms-auto flex flex-wrap items-end gap-2">{% csrf_token %}
+    <div class="form-field"><label for="s-date">{% translate "اتبعتت يوم" %}</label><input id="s-date" type="date" name="date" class="input" value="{{ today|date:'Y-m-d' }}"></div>
+    <div class="form-field"><label for="s-ref">{% translate "رقمها عند الجهة" %}</label><input id="s-ref" name="payer_ref" class="input" maxlength="60" dir="ltr"></div>
+    <button class="btn-primary">{% icon "check" "size-4" %}{% translate "اتبعتت للجهة" %}</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table min-w-4xl">
+    <thead>
+      <tr>
+        <th>{% translate "الفاتورة" %}</th>
+        <th>{% translate "المريض" %}</th>
+        <th class="w-44">{% translate "رقم الموافقة" %}</th>
+        <th class="text-end!">{% translate "المطلوب" %}</th>
+        <th class="w-[26rem]">{% translate "رد الجهة" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for i in items %}
+      <tr>
+        <td><a href="{% url 'invoicing:invoice' i.invoice.pk %}" class="num font-semibold whitespace-nowrap hover:text-brand" dir="ltr">{{ i.invoice.label }}</a><span class="block text-xs text-stone-600">{{ i.invoice.date|day:"short" }}</span></td>
+        <td>{{ i.invoice.patient.full_name }}{% if i.member %}<span class="block text-xs text-stone-600">{% translate "كارنيه" %} <span class="num" dir="ltr">{{ i.member }}</span></span>{% endif %}</td>
+        <td>
+          {% if can.claim_manage and not i.answered and batch.status == 'draft' or can.claim_manage and not i.answered and batch.status == 'submitted' %}
+          <form method="post" action="{% url 'claims:item_preauth' i.pk %}" class="flex gap-1">{% csrf_token %}<input name="preauth_no" value="{{ i.preauth_no }}" class="input py-1 {% if not i.preauth_no and batch.payer.requires_preauth %}border-amber-400{% endif %}" dir="ltr" maxlength="60" aria-label="{% translate 'رقم الموافقة' %}"><button class="btn-icon" aria-label="{% translate 'حفظ رقم الموافقة' %}">{% icon "check" "size-4" %}</button></form>
+          {% else %}<span class="num" dir="ltr">{{ i.preauth_no|default:"-" }}</span>{% endif %}
+        </td>
+        <td class="num text-end font-semibold" dir="ltr">{{ i.claimed|money0 }}</td>
+        <td>
+          {% if i.answered %}
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              {% if i.rejected %}
+              <span>{% translate "موافق" %} <b class="num" dir="ltr">{{ i.approved|money0 }}</b></span>
+              <span class="text-red-800">{% translate "مرفوض" %} <b class="num" dir="ltr">{{ i.rejected|money0 }}</b> ({{ i.get_resolution_display }}): {{ i.rejection_reason }}</span>
+              {% else %}<span class="inline-flex items-center gap-1 text-emerald-800">{% icon "check" "size-4" %}{% translate "موافق كامل" %}</span>{% endif %}
+              {% if can.claim_manage and is_open %}<form method="post" action="{% url 'claims:item_undo' i.pk %}" class="ms-auto">{% csrf_token %}<button class="btn-ghost text-xs">{% icon "arrow-u-up-left" "size-4" %}{% translate "رجوع" %}</button></form>{% endif %}
+            </div>
+          {% elif can.claim_manage and is_open %}
+            <form method="post" action="{% url 'claims:item_answer' i.pk %}" class="grid grid-cols-[7rem_1fr_auto] gap-1">{% csrf_token %}
+              <input name="approved" value="{{ i.claimed|floatformat:'2u' }}" class="input py-1 text-end" dir="ltr" inputmode="decimal" aria-label="{% translate 'الموافق عليه' %}" title="{% translate 'الموافق عليه' %}">
+              <select name="resolution" class="input py-1" aria-label="{% translate 'المرفوض يروح فين' %}"><option value="">{% translate "المرفوض على..." %}</option>{% for v, l in resolutions %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+              <button class="btn-secondary row-span-2 py-1">{% translate "سجّل" %}</button>
+              <input name="reason" class="input col-span-2 py-1" maxlength="200" placeholder="{% translate 'سبب الرفض لو فيه مرفوض' %}" aria-label="{% translate 'سبب الرفض' %}">
+            </form>
+          {% elif batch.status == 'draft' %}
+            {% if can.claim_manage %}<form method="post" action="{% url 'claims:item_remove' i.pk %}">{% csrf_token %}<button class="btn-ghost text-xs">{% icon "x-circle" "size-4" %}{% translate "شيلها من المطالبة" %}</button></form>{% endif %}
+          {% else %}<span class="text-sm text-stone-600">{% translate "مستني رد" %}</span>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="py-8! text-center text-stone-600">{% translate "مفيش فواتير في المطالبة." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can.claim_manage and is_open %}
+<div class="mb-6 grid items-start gap-4 lg:grid-cols-2">
+  <div class="space-y-4">
+    {% if t.pending %}
+    <form method="post" action="{% url 'claims:approve_rest' batch.pk %}" class="card flex flex-wrap items-center gap-3 p-4">{% csrf_token %}
+      <p class="text-sm text-stone-600">{% translate "الجهة وافقت على الباقي كله؟" %}</p>
+      <button class="btn-secondary ms-auto">{% translate "اعتمد الباقي كامل" %}</button></form>
+    {% endif %}
+    <form method="post" action="{% url 'claims:receive' batch.pk %}" class="card space-y-3 p-4">{% csrf_token %}
+      <h2 class="section-title mb-0!">{% translate "تحصيل من الجهة" %}</h2>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div class="form-field"><label for="r-amount">{% translate "المبلغ" %}</label><input id="r-amount" name="amount" class="input text-end" dir="ltr" inputmode="decimal" value="{{ t.outstanding|floatformat:'2u' }}"></div>
+        <div class="form-field"><label for="r-treasury">{% translate "دخل" %}</label><select id="r-treasury" name="treasury" class="input">{% for tr in treasuries %}<option value="{{ tr.pk }}">{{ tr.name }}</option>{% endfor %}</select></div>
+        <div class="form-field"><label for="r-date">{% translate "التاريخ" %}</label><input id="r-date" type="date" name="date" class="input" value="{{ today|date:'Y-m-d' }}"></div>
+      </div>
+      <button class="btn-primary">{% translate "سجّل التحصيل" %}</button>
+    </form>
+  </div>
+  {% if batch.status == 'answered' %}
+  <form method="post" action="{% url 'claims:close' batch.pk %}" class="card space-y-2 p-4">{% csrf_token %}
+    <h2 class="section-title mb-0!">{% translate "اقفل المطالبة" %}</h2>
+    <p class="text-xs text-stone-600">{% translate "الباقي مش هييجي: بيتشال من حساب الجهة ويتسجل خسارة في مرفوضات جهات التعاقد." %}{% if t.outstanding %} <b class="num" dir="ltr">{{ t.outstanding|money0 }}</b>{% endif %}</p>
+    <input name="reason" class="input" maxlength="200" placeholder="{% translate 'السبب' %}" aria-label="{% translate 'سبب القفل' %}" required>
+    <button class="btn-secondary">{% translate "اقفل" %}</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if receipts %}
+<h2 class="section-title">{% translate "التحصيلات" %}</h2>
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table"><tbody>
+    {% for r in receipts %}
+    <tr class="{% if r.voucher.is_cancelled %}text-stone-500 line-through{% endif %}"><td>{% if can.treasury_view %}<a href="{% url 'treasury:voucher' r.voucher.pk %}" class="hover:text-brand">{% endif %}{{ r.voucher.get_kind_display }} <span class="num" dir="ltr">{{ r.voucher.number }}</span>{% if can.treasury_view %}</a>{% endif %}</td><td class="num text-stone-600" dir="ltr">{{ r.voucher.date|date:"d/m/Y" }}</td><td>{{ r.voucher.treasury.name }}</td><td class="num text-end font-semibold" dir="ltr">{{ r.amount|money0 }}</td></tr>
+    {% endfor %}
+  </tbody></table>
+</div>
+{% endif %}
+
+{% if can.claim_manage and can_cancel %}
+<form method="post" action="{% url 'claims:cancel' batch.pk %}" class="card max-w-xl space-y-2 p-4">{% csrf_token %}
+  <h2 class="section-title mb-0!">{% translate "إلغاء المطالبة" %}</h2>
+  <p class="text-xs text-stone-600">{% translate "لو اتعملت بالغلط، قبل أي رد أو تحصيل. فواتيرها ترجع تستنى مطالبة تانية." %}</p>
+  <input name="reason" class="input" maxlength="200" placeholder="{% translate 'السبب' %}" aria-label="{% translate 'سبب الإلغاء' %}" required>
+  <button class="btn-danger">{% translate "الغي" %}</button>
+</form>
+{% endif %}
+{% endblock %}

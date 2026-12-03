@@ -1,0 +1,5 @@
+{% load i18n %}
+<nav class="tabs">
+  {% if can.claim_view %}<a href="{% url 'claims:home' %}" class="tab {% if tab == 'claims' %}is-active{% endif %}">{% translate "المطالبات" %}</a>{% endif %}
+  {% if can.preauth_manage %}<a href="{% url 'claims:auths' %}" class="tab {% if tab == 'auths' %}is-active{% endif %}">{% translate "الموافقات المسبقة" %}</a>{% endif %}
+</nav>

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "مطالبات التأمين" %}{% endblock %}
+{% block content %}
+{% comment %}One row per contracted company or insurer: invoices not claimed yet, claims waiting for an answer or for
+money, and what the payer still owes on them. A claim gathers a payer's invoices up to the end of a month.{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "مطالبات التأمين" %}</h1>
+    <p class="page-sub">{% translate "نصيب شركات التأمين والتعاقد من الفواتير، مطالبة كل شهر لكل جهة." %}</p>
+  </div>
+</div>
+{% include "claims/partials/tabs.html" %}
+
+<div class="card mb-6 overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "الجهة" %}</th><th class="text-end!">{% translate "فواتير ما اتطالبش بيها" %}</th><th class="text-end!">{% translate "مطالبات مفتوحة" %}</th><th class="text-end!">{% translate "باقي على المطالبات" %}</th></tr></thead>
+    <tbody>
+      {% for s in summaries %}
+      <tr class="{% if not s.payer.is_active %}text-stone-500{% endif %}">
+        <td class="font-semibold">{{ s.payer.name }}{% if s.payer.requires_preauth %} <span class="badge">{% translate "محتاجة موافقة مسبقة" %}</span>{% endif %}</td>
+        <td class="num text-end" dir="ltr">{% if s.waiting %}{{ s.waiting_amount|money0 }} <span class="text-xs text-stone-600" dir="rtl">({{ s.waiting }} {% translate "فاتورة" %})</span>{% else %}-{% endif %}</td>
+        <td class="num text-end" dir="ltr">{{ s.open_batches|default:"-" }}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ s.outstanding|money }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" class="py-8! text-center text-stone-600">{% translate "مفيش جهات تعاقد. ضيفها من شاشة الفواتير، تبويب جهات التعاقد." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if can.claim_manage and payers %}
+<form method="post" action="{% url 'claims:new' %}" class="card mb-6 flex flex-wrap items-end gap-3 p-4">
+  {% csrf_token %}
+  <div class="form-field min-w-52"><label for="c-payer">{% translate "الجهة" %}</label>
+    <select id="c-payer" name="payer" class="input">{% for p in payers %}<option value="{{ p.pk }}">{{ p.name }}</option>{% endfor %}</select></div>
+  <div class="form-field"><label for="c-month">{% translate "فواتير لحد آخر شهر" %}</label><input id="c-month" type="month" name="month" class="input" value="{{ last_month|date:'Y-m' }}"></div>
+  <button class="btn-primary">{% icon "plus" "size-4" %}{% translate "اعمل مطالبة" %}</button>
+  <p class="w-full text-xs text-stone-600">{% translate "المطالبة بتاخد كل فواتير الجهة لحد آخر الشهر اللي ما اتطالبش بيها قبل كده (المتأخرة من شهور فاتت كمان)، وتفضل مسودة لحد ما تبعتها." %}</p>
+</form>
+{% endif %}
+
+<div class="mb-3 flex flex-wrap items-center gap-3">
+  <h2 class="section-title mb-0!">{% translate "المطالبات" %}</h2>
+  <nav class="segmented ms-auto" aria-label="{% translate 'الحالة' %}">
+    <a href="?status=open" class="{% if show == 'open' %}is-active{% endif %}">{% translate "المفتوحة" %}</a>
+    <a href="?status=closed" class="{% if show == 'closed' %}is-active{% endif %}">{% translate "المقفولة" %}</a>
+    <a href="?status=all" class="{% if show == 'all' %}is-active{% endif %}">{% translate "الكل" %}</a>
+  </nav>
+</div>
+<div class="card overflow-x-auto">
+  <table class="data-table min-w-3xl">
+    <thead><tr><th class="w-40">{% translate "الرقم" %}</th><th>{% translate "الجهة" %}</th><th>{% translate "الشهر" %}</th><th class="text-end!">{% translate "المطلوب" %}</th><th class="text-end!">{% translate "المرفوض" %}</th><th class="text-end!">{% translate "اتحصّل" %}</th><th class="text-end!">{% translate "الباقي" %}</th></tr></thead>
+    <tbody>
+      {% for b in batches %}
+      <tr>
+        <td><a href="{% url 'claims:batch' b.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ b.label }}</a> {% include "claims/partials/status.html" with s=b.status label=b.get_status_display %}</td>
+        <td>{{ b.payer.name }}</td>
+        <td class="num" dir="ltr">{{ b.month|date:"m/Y" }}</td>
+        <td class="num text-end" dir="ltr">{{ b.t.claimed|money0 }}</td>
+        <td class="num text-end" dir="ltr">{{ b.t.rejected|money }}</td>
+        <td class="num text-end" dir="ltr">{{ b.t.received|money }}</td>
+        <td class="num text-end font-semibold" dir="ltr">{{ b.t.outstanding|money }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="py-8! text-center text-stone-600">{% translate "مفيش مطالبات هنا." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

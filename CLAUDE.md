@@ -1563,3 +1563,47 @@ gotchas and conventions introduced in that phase.
 - Assumptions written down: full-month convention; no change of life / salvage after depreciation started (cancel and
   register again before the first month); the clinic confirms its asset kinds in the chart (add leaves under 1201).
 - Tests: `tests/test_phase37.py`.
+
+## Insurance claims notes (Phase 38, 2026-12-03)
+- Plan 17 E. New app `apps/claims`: `PreAuthorization` (payer, patient, number unique per payer when not blank,
+  description, requested / valid dates, approved amount, status requested / approved / rejected / cancelled, optional
+  appointment / operation / admission; in `MERGE_MOVES`), `ClaimBatch` (`CLM-YYYY-00001`, numbered per fiscal year
+  when made, `month` = first day; draft → submitted → answered → closed, or cancelled; `written_off`), `ClaimItem`
+  (one invoice's payer share: `claimed`, `preauth_no`, the answer `approved` / `rejected` / `resolution` patient |
+  write_off; one active item per invoice by a partial unique; CHECKs approved ≤ claimed and approved = claimed -
+  rejected), `ClaimReceipt` (OneToOne on the receipt `treasury.Voucher`), `ClaimSequence`. History on all; admin
+  read-only. `invoicing.Payer.requires_preauth` (payer form). New chart account `claim_rejections` (410302, under
+  revenue: a debit lowers it).
+- `claims/services.py` is the only way in. `build_batch(payer, month)` takes `claimable(payer, month end)` = the payer's
+  invoices with `payer_share` less credit notes > 0 and not in an active item (late invoices of earlier months join);
+  `authorization_for(invoice)` fills `preauth_no` (an approved approval linked to its visit / operation / stay, else
+  the **only** unlinked approved one valid on the invoice date). A draft follows its invoices (`refresh`,
+  `remove_item` deletes the draft row); `submit` refreshes once more, then amounts are fixed. `missing_preauth` only
+  warns.
+- **Once a batch is past draft, `invoicing._credit` refuses a credit note that touches the payer's part** of an invoice
+  in it (the payer was already asked). This also blocks `sync_appointment` from correcting a claimed visit (logged by
+  `sync_quietly`, raised under `INVOICING_STRICT`): cancel the claim first if a claimed visit really must change.
+- `answer(item, approved, reason, resolution)` posts event `answer:<n>` (`item.answer_no`) when something is rejected:
+  to the patient Dr patients receivable [patient] / Cr payers receivable [payer]; written off Dr claim_rejections per
+  cost center (by the payer amount of the invoice's lines, `_centers`) / Cr payers receivable. `undo_answer` reverses it
+  as `undo:<n>`. `approve_rest`. `receive` = `invoicing.receive_from_payer` (a receipt voucher) + `ClaimReceipt`, never
+  above `outstanding` (approved, or claimed while unanswered, less posted receipts and the write-off). `close` (only
+  answered) writes the outstanding off as event `close` on the batch, spread over items by approved amount. `_follow`:
+  every line answered → answered; outstanding 0 → closed by itself. `cancel_batch` before any answer / money
+  deactivates the items (invoices claimable again).
+- Billed back to the patient shows in `invoicing.account_state` as `InvoiceState.billed_back` (in `due`), so the
+  account page, the receivables aging and her balance all include it (`claims.billed_to_patient`).
+- `verify`: `_claim_documents` (current answers with a rejection need `answer:<n>`, closed batches with a write-off need
+  `close`), `_claim_undo_problems` (every `answer:<k>` entry no longer current needs `undo:<k>`), numbering gaps of
+  `ClaimBatch`.
+- Screens `/claims/` (side menu "مطالبات التأمين", work screen possible): payers summary + new claim (payer + month) +
+  claims list; `claims:batch` (lines, preauth numbers, answers, receive, close, cancel, Excel / PDF); tab
+  `claims:auths` + `auth_new` / `auth_edit` (patient picked from covered patients or `?patient=`; her operations /
+  stays to link). Link "طلب موافقة مسبقة" on a covered patient's account page.
+- Permissions: `claim.view`, `claim.manage` (FINANCE: owner + accountant), `preauth.manage` (reception + accountant +
+  owner). Migration `claims/0002` adds them to existing reception / accountant roles (`test_roles.added_later`).
+- Tests: `tests/test_phase38.py` (reuses `test_invoicing`'s fixtures by assignment).
+- Assumptions written down: a rejection is decided per invoice (not per line); the payer's money is matched to a batch,
+  not to single invoices; claims are paper / Excel (no electronic exchange with insurers).
+- Gotcha met: `aggregate(claimed=Sum("claimed"))` fails ("is an aggregate") when the alias equals a field name used by
+  another aggregate's filter: name aggregates differently from fields.

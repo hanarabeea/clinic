@@ -83,6 +83,7 @@ CHART = [
     ("410202", "إيرادات الإقامة", "Room revenue", R, "revenue_rooms"),
     ("4103", "مردودات وخصومات", "Discounts allowed", R, ""),
     ("410301", "خصم مسموح به", "Discounts allowed", R, "discounts_allowed"),
+    ("410302", "مرفوضات جهات التعاقد", "Claim rejections written off", R, "claim_rejections"),
     ("42", "إيرادات أخرى", "Other income", R, ""),
     ("4201", "إيرادات أخرى", "Other income", R, ""),
     ("420101", "إيرادات متنوعة", "Sundry income", R, "revenue_other"),

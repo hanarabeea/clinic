@@ -36,6 +36,7 @@ RECEPTION = VIEWER | {
     "messages.view",
     "messages.retry",
     "recall.send",
+    "preauth.manage",
 }
 DOCTOR = VIEWER | {
     "invoice.view",
@@ -122,6 +123,9 @@ FINANCE = {
     "books.verify",
     "asset.view",
     "asset.manage",
+    "claim.view",
+    "claim.manage",
+    "preauth.manage",
 }
 OWNER = ADMIN | DOCTOR | RECEPTION | FINANCE
 
@@ -198,6 +202,9 @@ PERMISSION_GROUPS = [
         ("invoice.refund", "إشعار دائن", "يرجّع فاتورة أو بنود منها بإشعار دائن"),
         ("doctor.payout", "مستحقات الدكاترة", "كشف حساب الدكتور وصرف مستحقاته"),
         ("payer.manage", "جهات التعاقد", "إضافة الشركات والتأمين، كشف حسابها، وتحصيل منها"),
+        ("preauth.manage", "الموافقات المسبقة", "يسجّل طلب موافقة من شركة التأمين قبل الخدمة ورقمها وردّها"),
+        ("claim.view", "يشوف مطالبات التأمين", "المطالبات الشهرية لكل جهة، المرفوض والمحصّل"),
+        ("claim.manage", "يعمل ويقفل المطالبات", "يعمل المطالبة ويبعتها، يسجّل رد الجهة والمرفوض، التحصيل والقفل"),
     ]),
     ("المشتريات والموردين", [
         ("purchase.view", "يشوف المشتريات والموردين", "فواتير المشتريات، الموردين وكشوف حسابهم، السداد، الضرائب"),
@@ -293,6 +300,8 @@ IMPLIES = {
     "supplier.pay": {"purchase.view", "treasury.view"},
     "tax.manage": {"purchase.view"},
     "asset.manage": {"asset.view"},
+    "claim.manage": {"claim.view", "invoice.view"},
+    "claim.view": {"invoice.view"},
     "cheque.manage": {"treasury.view"},
     "stock.move": {"stock.view"},
     "stock.count": {"stock.view"},

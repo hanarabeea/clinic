@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% block title %}{% translate "الموافقات المسبقة" %}{% endblock %}
+{% block content %}
+{% comment %}The payer's OK before a service. Reception asks for it and writes down the answer; its number goes on the
+claim line of the invoice it covers.{% endcomment %}
+<div class="page-head">
+  <div>
+    <h1>{% translate "مطالبات التأمين" %}</h1>
+    <p class="page-sub">{% translate "موافقة الجهة قبل عملية أو إقامة أو خدمة غالية، ورقمها بيتكتب على المطالبة." %}</p>
+  </div>
+  <span class="ms-auto"></span>
+  <a href="{% url 'claims:auth_new' %}" class="btn-primary">{% icon "plus" "size-4" %}{% translate "طلب موافقة" %}</a>
+</div>
+{% include "claims/partials/tabs.html" %}
+
+<div class="segmented mb-3">
+  {% for value, label in statuses %}<a href="?status={{ value }}" class="{% if show == value %}is-active{% endif %}">{{ label }}</a>{% endfor %}
+  <a href="?status=all" class="{% if show == 'all' %}is-active{% endif %}">{% translate "الكل" %}</a>
+</div>
+
+<div class="card overflow-x-auto">
+  <table class="data-table">
+    <thead><tr><th>{% translate "اتطلبت" %}</th><th>{% translate "المريض" %}</th><th>{% translate "الجهة" %}</th><th>{% translate "على إيه" %}</th><th>{% translate "الرقم" %}</th><th class="text-end!">{% translate "الموافق عليه" %}</th><th>{% translate "سارية لحد" %}</th><th></th></tr></thead>
+    <tbody>
+      {% for a in rows %}
+      <tr>
+        <td class="whitespace-nowrap">{{ a.requested_on|day:"short" }}</td>
+        <td>{{ a.patient.full_name }}</td>
+        <td>{{ a.payer.name }}</td>
+        <td>{{ a.description }}{% if a.operation %}<span class="block text-xs text-stone-600">{{ a.operation.procedure_name }}</span>{% endif %}</td>
+        <td class="num" dir="ltr">{{ a.number|default:"-" }}</td>
+        <td class="num text-end" dir="ltr">{% if a.approved_amount is not None %}{{ a.approved_amount|money0 }}{% else %}-{% endif %}</td>
+        <td class="whitespace-nowrap">{% if a.valid_until %}{{ a.valid_until|day:"short" }}{% else %}-{% endif %}</td>
+        <td class="whitespace-nowrap">{% include "claims/partials/auth_status.html" with s=a.status label=a.get_status_display %} <a href="{% url 'claims:auth_edit' a.pk %}" class="link ms-2">{% translate "فتح" %}</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="py-8! text-center text-stone-600">{% translate "مفيش موافقات هنا." %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

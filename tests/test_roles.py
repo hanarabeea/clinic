@@ -235,6 +235,7 @@ def test_the_role_migration_gives_existing_clinics_the_same_center_roles():
     frozen = import_module("apps.organizations.migrations.0007_center_roles").ROLES
     orders = set(import_module("apps.purchasing.migrations.0005_order_permission").NEW)
     assets = set(import_module("apps.assets.migrations.0002_asset_permissions").NEW)
+    assets |= set(import_module("apps.claims.migrations.0002_claim_permissions").ACCOUNTANT)
     added_later = {
         "theatre_nurse": set(import_module("apps.theatre.migrations.0006_labour_permission").NEW),
         "storekeeper": orders,

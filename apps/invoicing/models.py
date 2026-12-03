@@ -67,6 +67,10 @@ class Payer(TenantScopedModel):
     phone = models.CharField(_("التليفون"), max_length=30, blank=True)
     contact_name = models.CharField(_("المسؤول"), max_length=120, blank=True)
     notes = models.CharField(_("ملاحظات"), max_length=300, blank=True)
+    requires_preauth = models.BooleanField(
+        _("محتاجة موافقة مسبقة"), default=False,
+        help_text=_("المطالبة بتنبّه على أي فاتورة من غير رقم موافقة."),
+    )  # fmt: skip
     is_active = models.BooleanField(_("مفعّلة"), default=True)
 
     history = HistoricalRecords()

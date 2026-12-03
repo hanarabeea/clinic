@@ -13,6 +13,7 @@ the invoice. Everything else is folded.{% endcomment %}
     <p class="page-sub">{% translate "الحساب" %} <span class="num" dir="ltr">#{{ patient.file_number }}</span>{% if coverage %}، {{ coverage.payer.name }} <span class="num" dir="ltr">{{ coverage.percent|floatformat:"-2" }}%</span>{% endif %}</p>
   </div>
   <span class="ms-auto"></span>
+  {% if coverage and can.preauth_manage %}<a href="{% url 'claims:auth_new' %}?patient={{ patient.pk }}" class="btn-ghost">{% icon "shield-check" "size-4" %}{% translate "طلب موافقة مسبقة" %}</a>{% endif %}
   {% if can.invoice_issue %}<button type="button" class="btn-ghost" @click="panel = panel === 'charge' ? '' : 'charge'">{% icon "plus" "size-4" %}{% translate "بند إضافي" %}</button>{% endif %}
   {% if can.payment_record %}<button type="button" class="btn-primary" @click="panel = panel === 'pay' ? '' : 'pay'">{% icon "money" "size-4" %}{% translate "تسجيل فلوس" %}</button>{% endif %}
 </div>
@@ -124,7 +125,7 @@ the invoice. Everything else is folded.{% endcomment %}
       <tr>
         <td><a href="{% url 'invoicing:invoice' s.invoice.pk %}" class="num font-semibold hover:text-brand" dir="ltr">{{ s.invoice.label }}</a></td>
         <td class="num text-stone-600" dir="ltr">{{ s.invoice.date|date:"d/m/Y" }}</td>
-        <td class="num text-end" dir="ltr">{{ s.due|money0 }}</td>
+        <td class="num text-end" dir="ltr">{{ s.due|money0 }}{% if s.billed_back %}<span class="block text-xs text-amber-900" dir="rtl">{% translate "منها مرفوض من الجهة" %} <span class="num" dir="ltr">{{ s.billed_back|money0 }}</span></span>{% endif %}</td>
         <td class="num text-end" dir="ltr">{{ s.paid|money }}</td>
         <td class="num text-end font-semibold {% if s.remaining > 0 %}text-brand{% endif %}" dir="ltr">{{ s.remaining|money }}</td>
       </tr>

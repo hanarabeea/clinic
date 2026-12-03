@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% if auth %}{% translate "موافقة مسبقة" %}{% else %}{% translate "طلب موافقة" %}{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <a href="{% url 'claims:auths' %}" class="btn-icon" aria-label="{% translate 'رجوع للموافقات' %}">{% icon "arrow-right" %}</a>
+  <div>
+    <h1>{% if auth %}{% translate "موافقة مسبقة" %}{% else %}{% translate "طلب موافقة مسبقة" %}{% endif %}</h1>
+    {% if patient %}<p class="page-sub">{{ patient.full_name }}{% if patient.file_number %}، {% translate "ملف" %} <span class="num" dir="ltr">{{ patient.file_number }}</span>{% endif %}</p>{% endif %}
+  </div>
+</div>
+
+{% if not patient %}
+<form method="get" class="card max-w-xl space-y-3 p-5">
+  <div class="form-field">
+    <label for="a-patient">{% translate "المريض" %}</label>
+    <select id="a-patient" name="patient" class="input" required>
+      <option value="">{% translate "اختار من المرضى اللي عليهم تغطية" %}</option>
+      {% for c in covered %}<option value="{{ c.patient_id }}">{{ c.patient.full_name }} ({{ c.payer.name }})</option>{% endfor %}
+    </select>
+    {% if not covered %}<p class="text-xs text-stone-600">{% translate "مفيش مرضى عليهم تغطية. التغطية بتتحط من حساب المريض في الفواتير." %}</p>{% endif %}
+  </div>
+  <button class="btn-primary">{% translate "كمّل" %}</button>
+</form>
+{% else %}
+<form method="post" class="card max-w-3xl space-y-4 p-5">{% csrf_token %}
+  <input type="hidden" name="patient" value="{{ patient.pk }}">
+  {% if error %}<p class="notice notice-danger">{% icon "warning" "size-5 shrink-0" %}<span>{{ error }}</span></p>{% endif %}
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="form-field">
+      <label for="a-payer">{% translate "الجهة" %}</label>
+      <select id="a-payer" name="payer" class="input" required>
+        <option value="">-</option>
+        {% for p in payers %}<option value="{{ p.pk }}" {% if values.payer == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-field">
+      <label for="a-desc">{% translate "على إيه" %}</label>
+      <input id="a-desc" name="description" class="input" maxlength="200" required value="{{ values.description|default:'' }}" placeholder="{% translate 'مثلا: ولادة قيصرية، إقامة 3 ليالي' %}">
+    </div>
+    <div class="form-field">
+      <label for="a-req">{% translate "اتطلبت يوم" %}</label>
+      <input id="a-req" type="date" name="requested_on" class="input" required value="{{ values.requested_on|default:'' }}">
+    </div>
+    <div class="form-field">
+      <label for="a-status">{% translate "الحالة" %}</label>
+      <select id="a-status" name="status" class="input">{% for v, l in statuses %}<option value="{{ v }}" {% if values.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    </div>
+    <div class="form-field">
+      <label for="a-number">{% translate "رقم الموافقة" %}</label>
+      <input id="a-number" name="number" class="input" maxlength="60" dir="ltr" value="{{ values.number|default:'' }}">
+      <p class="text-xs text-stone-600">{% translate "لازم لما تبقى موافق عليها." %}</p>
+    </div>
+    <div class="form-field">
+      <label for="a-amount">{% translate "المبلغ الموافق عليه" %}</label>
+      <input id="a-amount" name="approved_amount" class="input text-end" dir="ltr" inputmode="decimal" value="{{ values.approved_amount|default:'' }}">
+    </div>
+    <div class="form-field">
+      <label for="a-valid">{% translate "سارية لحد" %}</label>
+      <input id="a-valid" type="date" name="valid_until" class="input" value="{{ values.valid_until|default:'' }}">
+    </div>
+    <div class="form-field">
+      <label for="a-note">{% translate "رد الجهة" %}</label>
+      <input id="a-note" name="answer_note" class="input" maxlength="200" value="{{ values.answer_note|default:'' }}">
+    </div>
+    {% if operations %}
+    <div class="form-field">
+      <label for="a-op">{% translate "العملية" %}</label>
+      <select id="a-op" name="operation" class="input"><option value="">-</option>{% for o in operations %}<option value="{{ o.pk }}" {% if values.operation == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.procedure_name }}، {{ o.date|day:"short" }}</option>{% endfor %}</select>
+    </div>
+    {% endif %}
+    {% if admissions %}
+    <div class="form-field">
+      <label for="a-adm">{% translate "الإقامة" %}</label>
+      <select id="a-adm" name="admission" class="input"><option value="">-</option>{% for a in admissions %}<option value="{{ a.pk }}" {% if values.admission == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.room.name }}، {{ a.admitted_at|day:"short" }}</option>{% endfor %}</select>
+    </div>
+    {% endif %}
+  </div>
+  <p class="text-xs text-stone-600">{% translate "الرقم بيتحط لوحده على بند المطالبة: لو الموافقة مربوطة بعملية أو إقامة، على فاتورتها، وإلا على فاتورة المريض اللي جوه مدة الموافقة." %}</p>
+  <button class="btn-primary">{% translate "حفظ" %}</button>
+</form>
+{% endif %}
+{% endblock %}

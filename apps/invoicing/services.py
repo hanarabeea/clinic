@@ -270,6 +270,16 @@ def _credit(invoice, lines, *, reason, by, date=None):
     lines = [line for line in lines if line.is_live and line.reverses_id is None]
     if not lines:
         return None
+    if any(line.payer_amount for line in lines):
+        from apps.claims.models import BatchStatus
+
+        claimed = invoice.claim_items.filter(is_active=True).exclude(batch__status=BatchStatus.DRAFT)
+        if claimed.exists():
+            batch = claimed.select_related("batch__fiscal_year").first().batch
+            raise InvoiceError(
+                _("نصيب جهة التعاقد في الفاتورة دي اتطالب بيه في %(b)s. سجّل التعديل كرفض في المطالبة.")
+                % {"b": batch.label}
+            )
     date = date or ledger.today()
     fiscal_year = ledger.fiscal_year_for(org, date)
     amounts = {
@@ -621,10 +631,11 @@ class InvoiceState:
     invoice: Invoice
     credited: Decimal  # the patient's part taken back by credit notes
     paid: Decimal
+    billed_back: Decimal = ZERO  # the payer's part it refused and the clinic put on the patient (claims)
 
     @property
     def due(self) -> Decimal:
-        return self.invoice.patient_share - self.credited
+        return self.invoice.patient_share - self.credited + self.billed_back
 
     @property
     def remaining(self) -> Decimal:
@@ -647,7 +658,10 @@ def account_state(patient) -> tuple[list[InvoiceState], Decimal]:
         .values_list("credit_of_id")
         .annotate(s=Sum("patient_share"))
     )
-    states = [InvoiceState(inv, credited.get(inv.pk) or ZERO, ZERO) for inv in invoices]
+    from apps.claims.services import billed_to_patient
+
+    back = billed_to_patient([inv.pk for inv in invoices if inv.payer_id])
+    states = [InvoiceState(inv, credited.get(inv.pk) or ZERO, ZERO, back.get(inv.pk, ZERO)) for inv in invoices]
     pool = ZERO
     by_visit = {}
     for p in Payment.objects.filter(patient=patient, kind=PaymentKind.PAYMENT):
@@ -746,7 +760,7 @@ def set_coverage(patient, *, payer, percent, member_no="", by=None) -> PatientCo
 
 
 def save_payer(org, *, name, by, payer=None, kind="company", default_percent=100, phone="", contact_name="",
-               notes="", is_active=True) -> Payer:  # fmt: skip
+               notes="", is_active=True, requires_preauth=False) -> Payer:  # fmt: skip
     name = (name or "").strip()
     if not name:
         raise InvoiceError(_("اكتب اسم الجهة."))
@@ -758,6 +772,7 @@ def save_payer(org, *, name, by, payer=None, kind="company", default_percent=100
     payer = payer or Payer(organization=org)
     payer.name, payer.kind, payer.default_percent = name[:150], kind, default_percent
     payer.phone, payer.contact_name, payer.notes, payer.is_active = phone, contact_name, notes, is_active
+    payer.requires_preauth = requires_preauth
     payer._history_user = by
     payer.full_clean(exclude=["organization"])
     payer.save()

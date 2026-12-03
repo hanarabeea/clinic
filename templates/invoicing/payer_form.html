@@ -11,11 +11,12 @@
   {% for e in form.non_field_errors %}<p class="notice notice-danger font-semibold" role="alert">{% icon "warning-circle" "size-5 shrink-0" %}{{ e }}</p>{% endfor %}
   <div class="grid gap-4 sm:grid-cols-2">
     {% for field in form.visible_fields %}
-      {% if field.name == "is_active" %}
+      {% if field.name == "is_active" or field.name == "requires_preauth" %}
       {% elif field.name == "notes" %}<div class="sm:col-span-2">{% include "partials/field.html" %}</div>
       {% else %}{% include "partials/field.html" %}{% endif %}
     {% endfor %}
   </div>
+  <label class="flex items-center gap-2 text-sm">{{ form.requires_preauth }} {{ form.requires_preauth.label }} <span class="text-xs text-stone-600">{{ form.requires_preauth.help_text }}</span></label>
   {% if payer %}<label class="flex items-center gap-2 text-sm">{{ form.is_active }} {{ form.is_active.label }}</label>
   {% else %}<input type="hidden" name="is_active" value="on">{% endif %}
   <div class="flex justify-end gap-2">

@@ -70,6 +70,7 @@ MERGE_MOVES = [
     ("recalls", "RecallRecipient"),
     ("children", "VaccinationRecord"),
     ("children", "GrowthMeasurement"),
+    ("claims", "PreAuthorization"),
 ]
 
 

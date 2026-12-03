@@ -7,7 +7,7 @@ from .models import InvoiceSettings, Payer
 class PayerForm(forms.ModelForm):
     class Meta:
         model = Payer
-        fields = ["name", "kind", "default_percent", "phone", "contact_name", "notes", "is_active"]
+        fields = ["name", "kind", "default_percent", "phone", "contact_name", "notes", "requires_preauth", "is_active"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
