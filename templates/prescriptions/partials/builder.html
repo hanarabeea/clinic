@@ -122,7 +122,7 @@
       <li class="group relative py-3 {% if it.needs_review %}-mx-3 rounded-lg bg-amber-50 px-3 ring-1 ring-amber-300{% endif %}" data-item="{{ it.pk }}">
         <div class="flex flex-wrap items-center gap-2" dir="ltr">
           <span class="w-6 shrink-0 text-base font-bold text-stone-500">{{ forloop.counter }}.</span>
-          <input class="rx-cell rx-paper-name min-w-[10rem] flex-1 basis-0" dir="ltr" value="{{ it.drug_name }}" name="value"
+          <input class="rx-cell rx-paper-name rx-drug min-w-[10rem] flex-1 basis-0" dir="ltr" value="{{ it.drug_name }}" name="value"
                  hx-post="{{ cell_url }}" hx-vals='{"field": "drug_name"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'الدوا' %}">
           <input class="rx-cell w-24 shrink-0 rounded-sm bg-stone-100 px-2 py-0.5 text-center text-xs font-semibold text-stone-700 focus:bg-white focus:ring-1 focus:ring-brand focus:outline-none" dir="rtl" placeholder="{% translate 'الشكل' %}" value="{{ it.form }}" name="value" list="rx-forms"
                  hx-post="{{ cell_url }}" hx-vals='{"field": "form"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'الشكل' %}">
@@ -141,12 +141,17 @@
           </span>
           {% if it.needs_review %}<span class="flex w-full items-center gap-1 text-xs font-semibold text-amber-800 group-hover:hidden" dir="rtl">{% icon "microphone" "size-3.5" %}{% translate "من الصوت، راجعه واضغط تأكيد" %}</span>{% endif %}
         </div>
-        <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 ps-0 sm:pe-8">
-          <input class="rx-cell rx-instr rx-paper-field min-w-[12rem] flex-[2_1_0]" dir="auto" value="{{ it.instructions }}" name="value" placeholder="{% translate 'الجرعة… أو اختصار: 1x3x5' %}" {% if focus_last and forloop.last %}autofocus{% endif %}
-                 hx-post="{{ cell_url }}" hx-vals='{"field": "instructions"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'الجرعة' %}">
-          <span class="text-stone-300">-</span>
-          <input class="rx-cell rx-duration rx-paper-field min-w-[7rem] flex-[1_1_0]" dir="auto" value="{{ it.duration }}" name="value" placeholder="{% translate 'المدة… مثلاً: لمدة أسبوع' %}"
-                 hx-post="{{ cell_url }}" hx-vals='{"field": "duration"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'المدة' %}">
+        <div class="mt-2 flex flex-wrap gap-2 sm:pe-8">
+          <label class="rx-box rx-box-dose min-w-[12rem] flex-[2_1_0]">
+            <span>{% translate "الجرعة" %}</span>
+            <input class="rx-cell rx-instr" dir="auto" value="{{ it.instructions }}" name="value" placeholder="{% translate 'اكتب الجرعة… أو اختصار: 1x3x5' %}" {% if focus_last and forloop.last %}autofocus{% endif %}
+                   hx-post="{{ cell_url }}" hx-vals='{"field": "instructions"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'الجرعة' %}">
+          </label>
+          <label class="rx-box rx-box-duration min-w-[9rem] flex-[1_1_0]">
+            <span>{% translate "المدة" %}</span>
+            <input class="rx-cell rx-duration" dir="auto" value="{{ it.duration }}" name="value" placeholder="{% translate 'مثلاً: لمدة أسبوع' %}"
+                   hx-post="{{ cell_url }}" hx-vals='{"field": "duration"}' hx-trigger="input changed delay:600ms, change" hx-target="#cell-{{ it.pk }}" aria-label="{% translate 'المدة' %}">
+          </label>
         </div>
         {% include "prescriptions/partials/dose_hint.html" with reading=None %}
         {% if it.allow_substitute %}<p class="mt-1 text-xs text-brand">{% translate "هيتطبع: أو أي بديل بنفس المادة الفعالة" %}</p>{% endif %}
@@ -210,13 +215,17 @@
   </div>
   <datalist id="rx-forms">{% for f in drug_forms %}<option value="{{ f }}">{% endfor %}</datalist>
 
-  {% if phrases %}
-  <details class="group/ph" id="rx-phrases-box">
-    <summary class="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-stone-600 hover:text-brand [&::-webkit-details-marker]:hidden">{% translate "جمل جاهزة للجرعة والمدة" %}{% icon "caret-down" "size-3.5 transition-transform group-open/ph:rotate-180" %}</summary>
-    <div class="mt-2 flex flex-wrap gap-1" id="rx-phrases">
-      {% for p in phrases %}
-      <button type="button" class="chip-soft" data-kind="{{ p.kind }}" data-text="{{ p.text }}">{{ p.text }}</button>
+  {% if phrase_groups %}
+  <details class="group/ph ws-section" id="rx-phrases-box" open>
+    <summary class="flex cursor-pointer list-none items-center gap-1 text-xs font-semibold text-stone-600 hover:text-brand [&::-webkit-details-marker]:hidden">{% translate "جمل جاهزة للجرعة والمدة" %}{% icon "caret-down" "size-3.5 transition-transform group-open/ph:rotate-180" %}<span class="font-normal text-stone-500">{% translate "اضغط على السطر وبعدين الجمل: قرص + مرة يوميًا + بعد الغدا" %}</span></summary>
+    <div class="mt-2 space-y-1.5" id="rx-phrases">
+      {% for g in phrase_groups %}
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="ws-label w-16 shrink-0">{{ g.label }}</span>
+        {% for p in g.phrases %}<button type="button" class="chip-soft {% if p.kind == 'duration' %}chip-duration{% else %}chip-dose{% endif %}" data-kind="{{ p.kind }}" data-text="{{ p.text }}">{{ p.text }}</button>{% endfor %}
+      </div>
       {% endfor %}
+      {% if can.drug_manage %}<a href="{% url 'prescriptions:phrases' %}" class="link text-xs" target="_blank">{% translate "عدّل الجمل" %}</a>{% endif %}
     </div>
   </details>
   {% endif %}

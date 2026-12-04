@@ -11,6 +11,7 @@
   {% if can.settings_manage %}<a href="{% url 'invoicing:settings' %}" class="tab {% if tab == 'invoicing' %}is-active{% endif %}">{% translate "الفواتير" %}</a>{% endif %}
   {% if can.settings_manage %}<a href="{% url 'patients:fields_settings' %}" class="tab {% if tab == 'patient_fields' %}is-active{% endif %}">{% translate "ملف المريض" %}</a>{% endif %}
   {% if can.drug_manage %}<a href="{% url 'prescriptions:categories' %}" class="tab {% if tab == 'drug_categories' %}is-active{% endif %}">{% translate "تصنيفات الأدوية" %}</a>{% endif %}
+  {% if can.drug_manage %}<a href="{% url 'prescriptions:phrases' %}" class="tab {% if tab == 'dose_phrases' %}is-active{% endif %}">{% translate "الجمل الجاهزة" %}</a>{% endif %}
   {% if can.settings_manage %}<a href="{% url 'prescriptions:settings' %}" class="tab {% if tab == 'rx' %}is-active{% endif %}">{% translate "الروشتة" %}</a>{% endif %}
   {% if can.settings_manage %}<a href="{% url 'clinical:intake_questions' %}" class="tab {% if tab == 'intake' %}is-active{% endif %}">{% translate "أسئلة قبل الكشف" %}</a>{% endif %}
   {% if can.settings_manage %}<a href="{% url 'clinical:document_templates' %}" class="tab {% if tab == 'documents' %}is-active{% endif %}">{% translate "المستندات الطبية" %}</a>{% endif %}

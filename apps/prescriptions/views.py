@@ -21,7 +21,7 @@ from apps.documents import pdf as engine
 from apps.notifications.models import NotificationSettings
 
 from . import categories as cats
-from . import extraction, matching, pdf, safety, services, speech
+from . import extraction, matching, pdf, phrases, safety, services, speech
 from .forms import DrugForm, PrescriptionSettingsForm, RxNotifyForm
 from .models import (
     DRUG_FORMS,
@@ -30,6 +30,7 @@ from .models import (
     DosePhrase,
     Drug,
     DrugCategory,
+    PhraseKind,
     Prescription,
     PrescriptionItem,
     PrescriptionRequest,
@@ -82,7 +83,7 @@ def _builder_ctx(request, rx, **extra):
         "items": list(rx.items.select_related("drug")),
         "rx_state": state,
         "warnings": safety.warnings_for(rx, state=state) if rx.is_editable else [],
-        "phrases": DosePhrase.objects.filter(organization=org),
+        "phrase_groups": [g for g in phrases.grouped(org) if g.phrases],
         "templates": PrescriptionTemplate.objects.filter(organization=org, doctor=rx.doctor)[:30],
         "has_previous": Prescription.objects.filter(patient=rx.patient, status=RxStatus.FINAL)
         .exclude(pk=rx.pk)
@@ -713,6 +714,44 @@ def categories_settings(request):
         "tab": "drug_categories",
     }
     return render(request, "prescriptions/categories.html", ctx)
+
+
+# --- ready dose phrases (Settings → الجمل الجاهزة) -------------------------------------------------------------------
+
+
+@require_perm("drug.manage")
+def phrases_settings(request):
+    org = request.organization
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        try:
+            if action == "add":
+                p = phrases.add(org, request.POST.get("kind", ""), request.POST.get("text", ""))
+                audit.log("settings.dose_phrases", request=request, summary=f"+ {p.text}")
+                messages.success(request, _("«%(t)s» اتضافت.") % {"t": p.text})
+            elif action == "defaults":
+                n = phrases.add_missing_defaults(org)
+                audit.log("settings.dose_phrases", request=request, summary=f"defaults +{n}")
+                messages.success(request, _("اتضاف %(n)s جملة.") % {"n": n} if n else _("كل الجمل الأساسية موجودة."))
+            elif action in ("rename", "up", "down", "remove"):
+                phrase = get_object_or_404(DosePhrase.objects.filter(organization=org), pk=request.POST.get("phrase"))
+                if action == "rename":
+                    phrases.rename(phrase, request.POST.get("text", ""))
+                elif action == "remove":
+                    audit.log("settings.dose_phrases", request=request, summary=f"- {phrase.text}")
+                    phrases.remove(phrase)
+                else:
+                    phrases.move(phrase, action)
+        except phrases.PhraseError as e:
+            messages.error(request, str(e))
+        return redirect("prescriptions:phrases")
+    phrases.ensure(org)
+    return render(request, "prescriptions/phrases.html", {
+        "groups": phrases.grouped(org),
+        "kinds": PhraseKind.choices,
+        "max_length": phrases.MAX_LENGTH,
+        "tab": "dose_phrases",
+    })  # fmt: skip
 
 
 # --- suggestions (docs/plan/16 phase 29) -----------------------------------------------------------------------------

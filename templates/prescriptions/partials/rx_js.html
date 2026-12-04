@@ -10,19 +10,34 @@
     frame.src = url;
     document.body.appendChild(frame);
   };
-  // Dose phrases: insert into the last focused instructions/duration cell of the prescription builder.
+  // Dose phrases: add to the last focused dose / duration cell (else the last line). Dose, how often and when are
+  // added one after the other ("قرص" + "مرة يوميًا" + "بعد الغدا"); a duration phrase replaces the duration cell.
+  // The box is open by default; a doctor who closes it keeps it closed (this computer).
   (() => {
     let lastCell = null;
+    const KEY = "rx-phrases-closed";
+    const applyBox = () => {
+      const box = document.getElementById("rx-phrases-box");
+      if (box && localStorage.getItem(KEY) === "1") box.open = false;
+    };
+    document.addEventListener("toggle", (e) => {
+      if (e.target.id === "rx-phrases-box") localStorage.setItem(KEY, e.target.open ? "0" : "1");
+    }, true);
+    document.addEventListener("htmx:afterSettle", applyBox);
+    applyBox();
     document.addEventListener("focusin", (e) => { if (e.target.matches?.(".rx-instr, .rx-duration")) lastCell = e.target; });
     document.addEventListener("click", (e) => {
       const btn = e.target.closest?.("#rx-phrases button[data-text]");
       if (!btn) return;
-      let cell = lastCell && document.contains(lastCell) ? lastCell : document.querySelector(".rx-instr:last-of-type");
+      let cell = lastCell && document.contains(lastCell) ? lastCell : [...document.querySelectorAll(".rx-instr")].pop();
       if (!cell) return;
-      if (btn.dataset.kind === "duration") cell = cell.closest("[data-item]").querySelector(".rx-duration") || cell;
-      else if (cell.classList.contains("rx-duration")) cell = cell.closest("[data-item]").querySelector(".rx-instr") || cell;
+      const line = cell.closest("[data-item]");
+      if (btn.dataset.kind === "duration") cell = line?.querySelector(".rx-duration") || cell;
+      else if (cell.classList.contains("rx-duration")) cell = line?.querySelector(".rx-instr") || cell;
       const text = btn.dataset.text;
-      cell.value = btn.dataset.kind === "duration" || !cell.value.trim() ? text : `${cell.value.trim()} ${text}`;
+      const now = cell.value.trim();
+      if (btn.dataset.kind === "duration" || !now) cell.value = text;
+      else if (!now.endsWith(text)) cell.value = `${now} ${text}`;
       cell.dispatchEvent(new Event("input", { bubbles: true }));
       cell.focus();
     });

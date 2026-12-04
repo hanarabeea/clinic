@@ -38,6 +38,7 @@ urlpatterns = [
     path("prescriptions/drugs/<int:pk>/toggle/", views.drug_toggle, name="drug_toggle"),
     path("prescriptions/drugs/<int:pk>/", views.drug_edit, name="drug_edit"),
     path("prescriptions/categories/", views.categories_settings, name="categories"),
+    path("prescriptions/phrases/", views.phrases_settings, name="phrases"),
     path("prescriptions/templates/", views.template_list, name="templates"),
     path("prescriptions/templates/<int:pk>/delete/", views.template_delete, name="template_delete"),
 ]

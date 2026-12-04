@@ -16,27 +16,11 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.organizations.models import Organization
+from apps.prescriptions import phrases as phrase_list
 from apps.prescriptions.categories import category as get_category
-from apps.prescriptions.models import DosePhrase, Drug, PhraseKind
+from apps.prescriptions.models import Drug
 
 DEFAULT_CSV = Path(settings.BASE_DIR) / "docs" / "plan" / "seed" / "drugs.csv"
-DEFAULT_PHRASES = [
-    (PhraseKind.DOSE, ["قرص", "½ قرص", "كبسولة", "5 مل", "10 مل", "نقطتين", "بخة"]),
-    (PhraseKind.FREQUENCY, ["مرة يوميًا", "كل 12 ساعة", "كل 8 ساعات", "كل 6 ساعات", "عند اللزوم"]),
-    (PhraseKind.TIMING, ["قبل الأكل", "بعد الأكل", "قبل النوم", "على الريق"]),
-    (PhraseKind.DURATION, ["لمدة 3 أيام", "لمدة 5 أيام", "لمدة 7 أيام", "لمدة 10 أيام", "لمدة شهر", "باستمرار"]),
-]
-
-
-def seed_phrases(org) -> int:
-    if DosePhrase.objects.filter(organization=org).exists():
-        return 0
-    n = 0
-    for kind, texts in DEFAULT_PHRASES:
-        for order, text in enumerate(texts):
-            DosePhrase.objects.create(organization=org, kind=kind, text=text, order=order)
-            n += 1
-    return n
 
 
 class Command(BaseCommand):
@@ -86,5 +70,5 @@ class Command(BaseCommand):
                 elif cats and not drug.categories.exists():
                     drug.categories.set(cats)
                     updated += 1
-            phrases = seed_phrases(org)
+            phrases = phrase_list.ensure(org)
             self.stdout.write(f"{org.slug}: {created} drug(s) added, {updated} updated, {phrases} phrase(s) added")

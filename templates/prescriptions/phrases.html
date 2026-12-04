@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "الجمل الجاهزة" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% translate "الإعدادات" %}</h1></div>
+{% include "partials/settings_tabs.html" %}
+
+<div class="notice notice-info mb-4">
+  {% icon "info" "size-4 shrink-0" %}
+  <div>
+    {% translate "الجمل دي بتظهر تحت أدوية الروشتة. ضغطة على جملة بتضيفها للسطر اللي الدكتور واقف عليه، فالجرعة بتتكتب بضغطات من غير كتابة:" %}
+    <span class="font-semibold">{% translate "قرص" %}</span> + <span class="font-semibold">{% translate "مرة يوميًا" %}</span> + <span class="font-semibold">{% translate "بعد الغدا" %}</span>
+    = «{% translate "قرص مرة يوميًا بعد الغدا" %}».
+    {% translate "جمل المدة بتروح لخانة المدة. الصبح والضهر وبالليل بيظهروا في جدول الأدوية اللي بيتبعت للمريض." %}
+  </div>
+</div>
+
+<div class="grid gap-4 lg:grid-cols-2">
+  {% for g in groups %}
+  <section class="card p-4 sm:p-5" id="kind-{{ g.kind }}">
+    <h2 class="section-title mb-2">{{ g.label }} <span class="text-xs font-normal text-stone-500">({{ g.phrases|length }})</span></h2>
+    <ul class="mb-3 divide-y divide-stone-100">
+      {% for p in g.phrases %}
+      <li class="flex items-center gap-1.5 py-1.5">
+        <form method="post" class="flex min-w-0 flex-1 items-center gap-1.5">{% csrf_token %}
+          <input type="hidden" name="action" value="rename"><input type="hidden" name="phrase" value="{{ p.pk }}">
+          <input name="text" value="{{ p.text }}" maxlength="{{ max_length }}" class="input min-h-8 min-w-0 flex-1 py-1 text-sm" aria-label="{% translate 'الجملة' %}" required>
+          <button class="btn-icon" aria-label="{% translate 'احفظ' %}" title="{% translate 'احفظ' %}">{% icon "floppy-disk" "size-4" %}</button>
+        </form>
+        <form method="post" class="flex items-center gap-0.5">{% csrf_token %}<input type="hidden" name="phrase" value="{{ p.pk }}">
+          <button name="action" value="up" class="btn-icon disabled:opacity-30" aria-label="{% translate 'لفوق' %}" {% if forloop.first %}disabled{% endif %}>{% icon "caret-up" "size-4" %}</button>
+          <button name="action" value="down" class="btn-icon disabled:opacity-30" aria-label="{% translate 'لتحت' %}" {% if forloop.last %}disabled{% endif %}>{% icon "caret-down" "size-4" %}</button>
+          <button name="action" value="remove" class="btn-icon text-red-700 hover:bg-red-50" aria-label="{% translate 'شيل' %}" title="{% translate 'شيل' %}">{% icon "trash" "size-4" %}</button>
+        </form>
+      </li>
+      {% empty %}
+      <li class="py-2 text-sm text-stone-500">{% translate "مفيش جمل من النوع ده." %}</li>
+      {% endfor %}
+    </ul>
+    <form method="post" class="flex items-center gap-1.5">{% csrf_token %}
+      <input type="hidden" name="action" value="add"><input type="hidden" name="kind" value="{{ g.kind }}">
+      <input name="text" maxlength="{{ max_length }}" class="input min-h-9 flex-1 text-sm" placeholder="{% translate 'جملة جديدة' %}" aria-label="{% translate 'جملة جديدة' %}" required>
+      <button class="btn-secondary min-h-9">{% icon "plus" "size-4" %}{% translate "أضف" %}</button>
+    </form>
+  </section>
+  {% endfor %}
+</div>
+
+<form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="action" value="defaults">
+  <button class="btn-ghost text-sm">{% translate "رجّع الجمل الأساسية اللي اتشالت" %}</button>
+</form>
+{% endblock %}

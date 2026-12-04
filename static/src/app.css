@@ -182,16 +182,23 @@
   .quiet-input { @apply w-full min-w-0 rounded-md border border-transparent bg-transparent px-2 py-1 text-sm transition hover:border-stone-200 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15 focus:outline-none pointer-coarse:border-stone-200 pointer-coarse:py-2; }
 
   /* prescription line: a labelled box for الجرعة / المدة; an empty one is dashed amber so a missing dose shows */
-  .rx-box { @apply flex flex-col rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 transition focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/15; }
-  .rx-box > span { @apply text-[11px] font-semibold text-stone-500; }
-  .rx-box > input { @apply w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-stone-400 focus:outline-none pointer-coarse:py-1; }
-  .rx-box:has(> input:placeholder-shown) { @apply border-dashed border-amber-300 bg-amber-50/40; }
+  .rx-box { @apply flex cursor-text flex-col gap-0.5 rounded-lg border border-stone-300 bg-white px-3 py-2 transition hover:border-stone-400 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15; }
+  .rx-box > span { @apply text-xs font-bold text-stone-600; }
+  .rx-box > input { @apply w-full min-w-0 bg-transparent text-base font-semibold text-ink placeholder:font-normal placeholder:text-stone-400 focus:outline-none pointer-coarse:py-1; }
+  /* each part of a line has its own fixed colour (not the clinic colour, which could match one): medicine = purple, dose = blue, duration = green */
+  .rx-box-dose { @apply border-sky-300 bg-sky-50 hover:border-sky-400 focus-within:bg-white; }
+  .rx-box-dose > span { @apply text-sky-800; }
+  .rx-box-duration { @apply border-emerald-300 bg-emerald-50 hover:border-emerald-400 focus-within:bg-white; }
+  .rx-box-duration > span { @apply text-emerald-800; }
+  .chip-dose { @apply border-sky-200 bg-sky-50 text-sky-900 hover:border-sky-400 hover:bg-sky-100; }
+  .chip-duration { @apply border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100; }
+  .rx-box:has(> input:placeholder-shown) { @apply border-dashed border-amber-400 bg-amber-50/50; }
 
   /* the prescription as a paper sheet (same reading order as the printed one) */
   .rx-paper { @apply rounded-sm bg-white px-5 py-5 shadow-[0_1px_2px_rgba(0,0,0,.06),0_8px_24px_-8px_rgba(0,0,0,.15)] ring-1 ring-stone-200 sm:px-8; background-image: linear-gradient(to bottom, transparent 0, transparent); }
-  .rx-paper-name { @apply rounded-md border border-transparent bg-transparent px-1 py-0.5 text-lg font-bold text-ink hover:border-stone-200 focus:border-brand focus:outline-none; }
-  .rx-paper-field { @apply border-0 border-b border-dashed border-stone-300 bg-transparent px-1 py-1 text-[15px] text-stone-800 placeholder:text-stone-400 hover:border-stone-400 focus:border-solid focus:border-brand focus:outline-none pointer-coarse:py-2; }
-  .rx-paper-field:placeholder-shown { @apply border-amber-400 bg-amber-50/40; }
+  .rx-paper-name { @apply rounded-md border border-stone-200 bg-stone-50 px-2 py-1 text-xl font-bold text-ink hover:border-stone-300 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15 focus:outline-none; }
+  /* the medicine's name on a line (after .rx-paper-name, which the requests list uses plain) */
+  .rx-drug { @apply border-violet-300 bg-violet-50 text-violet-950 hover:border-violet-400 focus:bg-white; }
 
   /* voice results: dose / duration boxes; an empty dose is yellow so it gets said or typed before "أضف" */
   .rx-voice-field { @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[15px] focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none; }

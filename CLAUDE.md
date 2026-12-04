@@ -1607,3 +1607,19 @@ gotchas and conventions introduced in that phase.
   not to single invoices; claims are paper / Excel (no electronic exchange with insurers).
 - Gotcha met: `aggregate(claimed=Sum("claimed"))` fails ("is an aggregate") when the alias equals a field name used by
   another aggregate's filter: name aggregates differently from fields.
+
+## Ready dose phrases (2026-12-04)
+- `apps/prescriptions/phrases.py` is the only way in: `DEFAULTS` (dose / how often / when / how long; "when" now has
+  الصبح، الضهر، بالليل، بعد الفطار، بعد الغدا، بعد العشا), `ensure(org)` (full list for a clinic with none; run by
+  import_drugs and the settings screen), `add` / `rename` (same kind + same text after `normalize_arabic` refused),
+  `move` (inside its kind), `remove` (really deleted: wording, not a record), `add_missing_defaults`, `grouped`.
+  Migration `prescriptions/0012` (frozen list) appended the new phrases to clinics that already had some.
+- Settings → "الجمل الجاهزة" (`prescriptions:phrases`, drug.manage). Builder: `#rx-phrases-box` is open by default and
+  grouped by kind (`phrase_groups`); a doctor who closes it keeps it closed on that computer (localStorage
+  `rx-phrases-closed`). A click adds the phrase to the focused line's dose cell (duration phrases replace the duration
+  cell); "قرص" + "مرة يوميًا" + "بعد الغدا" → "قرص مرة يوميًا بعد الغدا", and the meal / time words feed the patient's
+  medication schedule (`schedule.SLOT_WORDS`).
+- Prescription line look (2026-12-04): the medicine name (`.rx-drug`, purple), the dose (`.rx-box.rx-box-dose`, blue) and
+  the duration (`.rx-box.rx-box-duration`, green) each have a fixed colour and a label, so they stand apart (fixed, not
+  the clinic colour, which could match one); an empty dose / duration is dashed amber. The ready-phrase chips use the
+  colour of the box they fill (`chip-dose` / `chip-duration`).
